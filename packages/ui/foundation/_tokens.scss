@@ -1,0 +1,74 @@
+/* 嵌入应用继承宿主；避免 Qiankun 作用域改写后在挂载节点重置设计令牌。 */
+:root:not([data-qiankun]) {
+    --m-font-family:
+        'Inter', 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui,
+        sans-serif;
+    --m-font-mono: 'Cascadia Code', 'SFMono-Regular', 'Consolas', monospace;
+    --m-font-base: 0.875rem;
+    --m-font-xxs: calc(var(--m-font-base) * 0.8);
+    --m-font-xs: calc(var(--m-font-base) * 0.86);
+    --m-font-sm: calc(var(--m-font-base) * 0.93);
+    --m-font-md: var(--m-font-base);
+    --m-font-lg: calc(var(--m-font-base) * 1.14);
+    --m-font-xl: calc(var(--m-font-base) * 1.25);
+    --m-font-title: calc(var(--m-font-base) * 1.43);
+    --m-font-heading: calc(var(--m-font-base) * 1.65);
+    --m-font-hero: calc(var(--m-font-base) * 1.86);
+    --m-font-metric: calc(var(--m-font-base) * 2.28);
+    --m-weight-regular: 400;
+    --m-weight-medium: 500;
+    --m-weight-semibold: 600;
+    --m-weight-bold: 700;
+    --m-line-height: 1.6;
+    --m-line-height-heading: 1.35;
+    --m-icon-xxs: calc(var(--m-font-base) * 0.86);
+    --m-icon-xs: var(--m-font-base);
+    --m-icon-sm: calc(var(--m-font-base) * 1.14);
+    --m-icon-md: calc(var(--m-font-base) * 1.29);
+    --m-icon-lg: calc(var(--m-font-base) * 1.43);
+    --m-icon-xl: calc(var(--m-font-base) * 1.71);
+    --m-icon-xxl: calc(var(--m-font-base) * 2.57);
+    --m-control-sm: max(30px, calc(var(--m-font-base) * 2.14));
+    --m-control-md: max(36px, calc(var(--m-font-base) * 2.57));
+    --m-control-lg: max(42px, calc(var(--m-font-base) * 3));
+    --m-radius-sm: 6px;
+    --m-radius-md: 8px;
+    --m-radius-lg: 10px;
+    --m-hit-size: 36px;
+    --m-motion-fast: 140ms;
+    --m-motion-normal: 200ms;
+    --m-motion-slow: 280ms;
+    --m-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+    --m-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --m-motion-spin: 750ms;
+    --m-transition-color:
+        color var(--m-motion-fast) var(--m-ease-standard), background-color var(--m-motion-fast) var(--m-ease-standard),
+        border-color var(--m-motion-fast) var(--m-ease-standard);
+}
+
+@media (pointer: coarse) {
+    :root:not([data-qiankun]) {
+        --m-hit-size: 42px;
+    }
+}
+
+@keyframes m-panel-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+@keyframes m-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root:not([data-qiankun]) {
+        --m-motion-fast: 0s;
+        --m-motion-normal: 0s;
+        --m-motion-slow: 0s;
+    }
+}

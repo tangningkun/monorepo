@@ -1,0 +1,14 @@
+{
+    "name": "@prism/mock",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "main": "index.ts",
+    "types": "index.ts",
+    "dependencies": {
+        "@prism/ui": "workspace:*"
+    },
+    "peerDependencies": {
+        "vue": "^3.5.46"
+    }
+}

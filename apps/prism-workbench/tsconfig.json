@@ -1,0 +1,12 @@
+{
+    "extends": "@setting/tsconfig/base.json",
+    "compilerOptions": {
+        "moduleResolution": "bundler",
+        "isolatedModules": true,
+        "noEmit": true,
+        "paths": {
+            "@/*": ["./src/*"]
+        }
+    },
+    "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue", "tests/**/*.ts", "vite.config.ts"]
+}

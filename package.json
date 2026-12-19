@@ -1,30 +1,52 @@
 {
-  "name": "monorepo",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "MIT",
-  "devDependencies": {
-    "@setting/lint": "workspace:*",
-    "@setting/tsconfig": "workspace:*",
-    "@types/node": "^20.16.5",
-    "cross-env": "^7.0.3",
-    "rimraf": "^5.0.10",
-    "turbo": "^1.13.4",
-    "typescript": "^5.5.4",
-    "unbuild": "^2.0.0"
-  },
-  "dependencies": {
-    "vite-plugin-qiankun": "^1.0.15"
-  },
-  "engines": {
-    "comment": "指定您的东西适用的 node 版本",
-    "node": ">=16"
-  },
-  "packageManager": "pnpm@7.1.0"
+    "name": "prism-web",
+    "version": "1.0.0",
+    "description": "Prism Web · 基于 Vue 3、Vite 和 Qiankun 的微前端框架",
+    "main": "index.js",
+    "scripts": {
+        "dev": "tsx settings/vite/src/dev.ts && pnpm --filter @setting/vite run build && pnpm --filter \"./apps/prism-*\" --parallel run dev",
+        "dev:arch": "cross-env VITE_SESSION_MODE=arch pnpm dev",
+        "build": "pnpm --filter @setting/vite run build && pnpm --filter \"./apps/prism-*\" -r run build",
+        "preview": "pnpm --filter \"./apps/prism-*\" --parallel run preview",
+        "lint": "pnpm lint:eslint && pnpm lint:style && pnpm lint:config && pnpm typecheck:session && pnpm --filter @prism/stores typecheck",
+        "typecheck:session": "pnpm --filter @prism/request --filter @prism/api --filter @prism/auth -r run typecheck",
+        "lint:eslint": "cross-env ESLINT_USE_FLAT_CONFIG=true eslint --config eslint.config.mjs apps packages/request packages/api packages/auth packages/stores packages/micro/src packages/ui packages/mock settings/vite/src settings/lint",
+        "lint:style": "stylelint --config .stylelintrc.js \"{apps,packages/ui}/**/*.{vue,css,scss,html}\" --ignore-pattern \"**/dist/**\"",
+        "lint:config": "pnpm --filter @setting/lint typecheck",
+        "format": "prettier --write --ignore-path .prettierignore apps packages settings README.md eslint.config.mjs commitlint.config.cjs .stylelintrc.js .prettierrc.js package.json pnpm-workspace.yaml turbo.json",
+        "format:check": "prettier --check --ignore-path .prettierignore apps packages settings README.md eslint.config.mjs commitlint.config.cjs .stylelintrc.js .prettierrc.js package.json pnpm-workspace.yaml turbo.json",
+        "lint-staged": "lint-staged",
+        "prepare": "husky",
+        "test": "tsx --test apps/prism-host/tests/*.test.ts apps/prism-workbench/tests/*.test.ts apps/prism-analytics/tests/*.test.ts apps/prism-tasks/tests/*.test.ts apps/prism-library/tests/*.test.ts packages/request/tests/*.test.ts packages/api/tests/*.test.ts packages/auth/tests/*.test.ts packages/stores/tests/*.test.ts packages/ui/tests/*.test.ts settings/vite/tests/*.test.ts"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "MIT",
+    "devDependencies": {
+        "@eslint/eslintrc": "^2.1.4",
+        "@setting/lint": "workspace:*",
+        "@setting/tsconfig": "workspace:*",
+        "@types/node": "^20.19.43",
+        "cross-env": "^7.0.3",
+        "eslint": "^8.57.1",
+        "husky": "^9.1.7",
+        "lint-staged": "^14.0.1",
+        "prettier": "^3.10.1",
+        "rimraf": "^5.0.10",
+        "sass": "^1.83.0",
+        "stylelint": "^15.11.0",
+        "tsx": "^4.23.15",
+        "turbo": "^1.13.4",
+        "typescript": "^5.9.3",
+        "unbuild": "^2.0.0"
+    },
+    "engines": {
+        "node": ">=20.18.1"
+    },
+    "packageManager": "pnpm@9.15.9",
+    "pnpm": {
+        "overrides": {
+            "stylelint-config-html": "1.1.0"
+        }
+    }
 }

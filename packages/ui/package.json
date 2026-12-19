@@ -1,0 +1,17 @@
+{
+    "name": "@prism/ui",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "main": "index.ts",
+    "types": "index.ts",
+    "dependencies": {
+        "@iconify-icons/mdi": "^2.0.0",
+        "@iconify/vue": "^5.0.6",
+        "@lucide/vue": "^1.91.0",
+        "vue-i18n": "11.4.2"
+    },
+    "peerDependencies": {
+        "vue": "^3.5.46"
+    }
+}

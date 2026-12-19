@@ -1,0 +1,1 @@
+pnpm --filter @setting/lint exec commitlint --edit "$1"

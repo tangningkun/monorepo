@@ -2,22 +2,14 @@
     "$schema": "https://turbo.build/schema.json",
     "pipeline": {
         "build": {
-            "outputs": [
-                "dist/**"
-            ],
-            "dependsOn": [
-                "^build"
-            ]
+            "outputs": ["dist/**"],
+            "dependsOn": ["^build"]
         },
         "clean": {
-            "dependsOn": [
-                "^clean"
-            ]
+            "dependsOn": ["^clean"]
         },
         "test": {
-            "dependsOn": [
-                "^test"
-            ],
+            "dependsOn": ["^test"],
             "outputs": []
         },
         "dev": {

@@ -1,0 +1,369 @@
+@use './foundation/tokens';
+@use './foundation/controls';
+
+/* Qiankun 会把 :root 改写为挂载容器，嵌入时应继承宿主变量而不是重设默认值。 */
+:root:not([data-qiankun]) {
+    --m-solid: #3662f5;
+    --m-brand: color-mix(in srgb, var(--m-solid) 70%, #111b48);
+    --m-primary: color-mix(in srgb, var(--m-solid) 88%, #12214b);
+    --m-soft: color-mix(in srgb, var(--m-solid) 10%, var(--m-surface));
+    --m-bg: #f5f6fa;
+    --m-surface: #fff;
+    --m-hover: #f1f3f8;
+    --m-input: #fff;
+    --m-text: #192337;
+    --m-secondary: #506079;
+    --m-muted: #6a768c;
+    --m-line: #e6eaf1;
+    --m-outline: #d4dbe6;
+    --m-teal: #00866f;
+    --m-orange: #c26411;
+    --m-purple: #8052dd;
+    --m-negative: #cf3557;
+    --m-radius: 14px;
+    --m-gap: 18px;
+    --m-shadow: 0 2px 5px rgb(31 51 89 / 3%);
+    --m-popup-shadow: 0 8px 32px rgb(20 33 65 / 13%);
+
+    color-scheme: light;
+}
+
+:root:not([data-qiankun])[data-prism-mode='dark'] {
+    --m-primary: color-mix(in srgb, var(--m-solid) 55%, white);
+    --m-soft: color-mix(in srgb, var(--m-solid) 20%, var(--m-surface));
+    --m-bg: #10131b;
+    --m-surface: #1a1f2b;
+    --m-hover: #272e3c;
+    --m-input: #161b25;
+    --m-text: #ecf0fa;
+    --m-secondary: #bac4da;
+    --m-muted: #9aa7bf;
+    --m-line: #2b3344;
+    --m-outline: #3c465b;
+    --m-teal: #41d5b8;
+    --m-orange: #ffac64;
+    --m-purple: #bca0ff;
+    --m-negative: #ff829b;
+    --m-shadow: none;
+    --m-popup-shadow: 0 10px 32px rgb(0 0 0 / 30%);
+
+    color-scheme: dark;
+}
+
+/* 动画仅作用于明暗切换，避免覆盖页面自己的视图过渡。 */
+@media (prefers-reduced-motion: no-preference) {
+    :root[data-prism-mode-transition] {
+        --m-transition-color: color 0s, background-color 0s, border-color 0s;
+
+        &::view-transition {
+            pointer-events: none;
+        }
+
+        &::view-transition-old(root),
+        &::view-transition-new(root) {
+            animation: none;
+            mix-blend-mode: normal;
+        }
+
+        &::view-transition-new(root) {
+            animation: m-theme-reveal 520ms var(--m-ease-standard) both;
+        }
+
+        .m-theme-toggle .m-icon {
+            animation: m-theme-icon 380ms var(--m-ease-out);
+        }
+    }
+}
+
+@keyframes m-theme-reveal {
+    from {
+        clip-path: circle(0 at var(--m-theme-origin));
+    }
+
+    to {
+        clip-path: circle(var(--m-theme-radius) at var(--m-theme-origin));
+    }
+}
+
+@keyframes m-theme-icon {
+    from {
+        transform: scale(0.6) rotate(-90deg);
+    }
+}
+
+body {
+    margin: 0;
+    color: var(--m-text);
+    background: var(--m-bg);
+    font-family: var(--m-font-family);
+    font-size: var(--m-font-md);
+    font-weight: var(--m-weight-regular);
+    line-height: var(--m-line-height);
+    font-kerning: normal;
+    accent-color: var(--m-solid);
+    -webkit-font-smoothing: antialiased;
+}
+
+:where(*, *::before, *::after) {
+    box-sizing: border-box;
+}
+
+:where(h1, h2, h3, h4, .m-title) {
+    line-height: var(--m-line-height-heading);
+    font-weight: var(--m-weight-bold);
+    letter-spacing: -0.015em;
+}
+
+:where(code, kbd, pre, samp) {
+    font-family: var(--m-font-mono);
+    overflow-wrap: anywhere;
+}
+
+:where(time, progress, .sys-ui-number-input) {
+    font-variant-numeric: tabular-nums;
+}
+
+:where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+}
+
+:where(button) {
+    padding: 0;
+    background: none;
+    border: 0;
+}
+
+:where(button, select, input[type='checkbox']) {
+    cursor: pointer;
+}
+
+:where(button:disabled) {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+:where(a) {
+    color: var(--m-primary);
+    text-decoration: none;
+}
+
+:where(a, button, input, select):focus-visible {
+    outline: 2px solid var(--m-primary);
+    outline-offset: 3px;
+}
+
+.m-brand,
+.m-button,
+.m-icon-button,
+.m-theme-controls,
+.m-standalone-bar,
+.m-swatches,
+.m-swatches button,
+.m-task {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.m-brand {
+    white-space: nowrap;
+    font-size: var(--m-font-title);
+    letter-spacing: -0.6px;
+    font-weight: var(--m-weight-bold);
+    color: var(--m-text);
+}
+
+.m-brand svg {
+    width: 34px;
+    height: 34px;
+}
+
+.m-icon,
+.m-avatar {
+    display: block;
+    flex: none;
+}
+
+.m-avatar {
+    width: 34px;
+    border-radius: 50%;
+}
+
+.m-card {
+    min-width: 0;
+    padding: clamp(16px, 1.6vw, 24px);
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    border-radius: var(--m-radius);
+    box-shadow: var(--m-shadow);
+}
+
+.m-title {
+    margin: 0;
+    font-size: var(--m-font-xl);
+    font-weight: var(--m-weight-semibold);
+}
+
+.m-panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.m-button,
+.m-icon-button,
+.m-swatches button {
+    flex: none;
+    justify-content: center;
+    border-radius: var(--m-radius-md);
+}
+
+:where(button, .m-input, .m-task, .sys-ui-tag, .sys-ui-checkbox, .sys-ui-panel [role='option'], .branch) {
+    transition:
+        var(--m-transition-color),
+        transform var(--m-motion-fast) var(--m-ease-out);
+}
+
+:where(.m-button, .m-icon-button, .sys-ui-button, .m-swatches button):active:not(:disabled) {
+    transform: scale(0.96);
+}
+
+.m-button {
+    padding: 9px 18px;
+    background: var(--m-solid);
+    color: white;
+    font-weight: var(--m-weight-medium);
+}
+
+.m-button:hover:not(:disabled) {
+    background: var(--m-brand);
+}
+
+.m-icon-button {
+    min-width: var(--m-hit-size);
+    min-height: var(--m-hit-size);
+    color: var(--m-secondary);
+}
+
+.m-icon-button:hover,
+.m-icon-button[aria-expanded='true'] {
+    background: var(--m-hover);
+    color: var(--m-primary);
+}
+
+.m-input {
+    min-width: 0;
+    padding: 9px 12px;
+    color: var(--m-text);
+    background: var(--m-input);
+    border: 1px solid var(--m-outline);
+    border-radius: var(--m-radius-md);
+}
+
+.m-input:focus {
+    border-color: var(--m-primary);
+    outline: 3px solid var(--m-soft);
+    outline-offset: 0;
+}
+
+.m-input::placeholder {
+    color: var(--m-muted);
+}
+
+.m-task {
+    min-width: 0;
+    gap: 12px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.m-task input {
+    width: var(--m-icon-md);
+    height: var(--m-icon-md);
+    flex: none;
+    margin: 0;
+}
+
+.m-task.done {
+    text-decoration: line-through;
+    color: var(--m-muted);
+}
+
+.m-popover {
+    position: relative;
+    display: flex;
+}
+
+.m-popover-panel {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    z-index: 10;
+    width: max-content;
+    overflow: auto;
+    overscroll-behavior: contain;
+    animation: m-panel-enter var(--m-motion-normal) var(--m-ease-out);
+    padding: 16px;
+    background: var(--m-surface);
+    color: var(--m-text);
+    border: 1px solid var(--m-line);
+    border-radius: 12px;
+    box-shadow: var(--m-popup-shadow);
+}
+
+.m-theme-controls {
+    gap: 4px;
+}
+
+.m-swatches {
+    margin-top: 12px;
+}
+
+.m-swatches button {
+    width: 32px;
+    height: 32px;
+    color: white;
+    border-radius: 50%;
+}
+
+.m-standalone-bar {
+    display: flex;
+    justify-content: space-between;
+    padding: 13px clamp(16px, 4vw, 54px);
+    border-bottom: 1px solid var(--m-line);
+    background: var(--m-surface);
+}
+
+.m-standalone {
+    max-width: 1280px;
+    padding: clamp(12px, 2vw, 28px);
+    margin: auto;
+}
+
+@media (width <= 620px) {
+    :root:not([data-qiankun]) {
+        --m-gap: 12px;
+        --m-radius: 11px;
+    }
+
+    .m-brand {
+        font-size: var(--m-font-xl);
+    }
+
+    .m-brand svg {
+        width: 30px;
+        height: 30px;
+    }
+}
+
+@media (width <= 360px) {
+    .m-standalone-bar,
+    .login-bar {
+        .m-brand span {
+            display: none;
+        }
+    }
+}

@@ -52,7 +52,9 @@ export function hexToRGB(hex: string) {
 }
 
 export function colorIsDark(color: string) {
-    if (!isHexColor(color)) return;
+    if (!isHexColor(color)) {
+        return;
+    }
     const [r, g, b] = hexToRGB(color)
         .replace(/(?:\(|\)|rgb|RGB)*/g, '')
         .split(',')
@@ -181,10 +183,10 @@ type GeneratedColors = [
     string,
     string,
     string,
-    string //最深色
+    string, //最深色
 ];
 export function generateColors(color: string, opts: GenerateColorsOptions = { theme: 'default' }) {
     return generate(color, {
-        ...opts
+        ...opts,
     }) as GeneratedColors;
 }

@@ -1,4 +1,9 @@
-dist
-node_modules
-public
-.local
+**/node_modules/**
+**/dist/**
+**/coverage/**
+**/public/**
+**/.local/**
+**/.turbo/**
+**/docs/**
+**/*.md
+pnpm-lock.yaml

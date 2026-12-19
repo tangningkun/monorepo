@@ -1,0 +1,206 @@
+.shell {
+    display: grid;
+    grid-template-columns: clamp(234px, 17em, 280px) minmax(0, 1fr);
+    transition: grid-template-columns var(--m-motion-slow) var(--m-ease-out);
+}
+
+.sidebar {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    height: 100vh;
+    height: 100dvh;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 10px;
+    background: var(--m-surface);
+    border-right: 1px solid var(--m-line);
+}
+
+.sidebar-brand,
+.topbar,
+.breadcrumb {
+    display: flex;
+    align-items: center;
+}
+
+.sidebar-brand {
+    height: 54px;
+    justify-content: space-between;
+    padding-inline: 10px;
+}
+
+.workspace {
+    min-width: 0;
+}
+
+/* 两行共用粘性定位层，弹出菜单不受标签横向滚动区域的裁剪。 */
+.workspace-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+
+.topbar {
+    height: 54px;
+    gap: 4px;
+    padding-inline: 12px 18px;
+    background: var(--m-surface);
+    border-bottom: 1px solid var(--m-line);
+}
+
+.breadcrumb {
+    min-width: 0;
+    max-width: 42%;
+    overflow: hidden;
+    color: var(--m-muted);
+    gap: 10px;
+    margin-inline: 6px;
+    white-space: nowrap;
+
+    a {
+        color: inherit;
+    }
+
+    a:hover {
+        color: var(--m-primary);
+    }
+}
+
+.page-name {
+    min-width: 0;
+    margin-right: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--m-weight-medium);
+}
+
+/* 最大化只改变布局，保持原有微应用和标签缓存。 */
+.shell.maximized {
+    display: block;
+
+    .sidebar {
+        display: none;
+    }
+
+    .workspace-main {
+        max-width: none;
+    }
+}
+
+@media (width > 820px) and (width <= 1160px) {
+    .breadcrumb {
+        display: none;
+    }
+}
+
+.workspace-main {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 18px clamp(16px, 2vw, 32px) 36px;
+}
+
+.host-message {
+    padding: 12vh 16px;
+    text-align: center;
+    color: var(--m-secondary);
+
+    .m-button {
+        margin: 4px;
+    }
+}
+
+.host-notification:not(:empty) {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    max-width: min(400px, 75vw);
+    padding: 14px 20px;
+    border-radius: var(--m-radius-lg);
+    color: var(--m-surface);
+    background: var(--m-text);
+    box-shadow: var(--m-popup-shadow);
+    overflow-wrap: anywhere;
+}
+
+.mobile-nav {
+    display: none;
+}
+
+@media (width > 820px) {
+    .shell.collapsed {
+        grid-template-columns: 74px minmax(0, 1fr);
+    }
+
+    .collapsed .sidebar-brand {
+        padding-inline: 0;
+        justify-content: center;
+    }
+
+    .collapsed .sidebar .m-brand span {
+        display: none;
+    }
+}
+
+@media (width <= 820px) {
+    .shell {
+        display: block;
+    }
+
+    .sidebar {
+        position: fixed;
+        z-index: 12;
+        left: 0;
+        width: min(85vw, 290px);
+        visibility: hidden;
+        transform: translateX(-100%);
+        transition:
+            transform var(--m-motion-slow) var(--m-ease-out),
+            visibility 0s var(--m-motion-slow);
+    }
+
+    .drawer-open .sidebar {
+        visibility: visible;
+        transform: translateX(0);
+        transition-delay: 0s;
+    }
+
+    .drawer-mask-enter-active,
+    .drawer-mask-leave-active {
+        transition: opacity var(--m-motion-normal) var(--m-ease-standard);
+    }
+
+    .drawer-mask-enter-from,
+    .drawer-mask-leave-to {
+        opacity: 0;
+    }
+
+    .sidebar-mask {
+        position: fixed;
+        z-index: 11;
+        inset: 0;
+        background: rgb(10 20 40 / 40%);
+    }
+
+    .mobile-nav {
+        display: inline-flex;
+    }
+
+    .desktop-nav,
+    .breadcrumb {
+        display: none;
+    }
+
+    .topbar {
+        height: 56px;
+        gap: 3px;
+        padding: 0 10px;
+    }
+
+    .workspace-main {
+        padding: 12px;
+    }
+}

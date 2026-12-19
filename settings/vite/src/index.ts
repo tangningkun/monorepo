@@ -1,55 +1,56 @@
-import { ConfigEnv, loadEnv, UserConfig } from 'vite';
+import { resolve } from 'node:path';
+import type { ConfigEnv, Plugin, UserConfig } from 'vite';
+import { loadAppEnv } from './env';
+import type { ApplicationRegistration } from '@prism/micro/registration';
 import vue from '@vitejs/plugin-vue';
-// import { resolve } from 'path';
-import { fileURLToPath } from 'url';
+import qiankun from 'vite-plugin-qiankun';
 
-export async function createViteConfig({ command, mode, isSsrBuild, isPreview }: ConfigEnv, isBuildMrco: boolean = false): Promise<UserConfig> {
-    console.log('command==>', command);
-    console.log('mode==>', mode);
-    console.log('isSsrBuild==>', isSsrBuild);
-    console.log('isPreview==>', isPreview);
-    console.log('process===>', process.env.npm_lifecycle_script);
-    const root = process.cwd(); //根目录
-    const env = loadEnv(mode, root); // loadEnv读取的布尔类型是一个字符串。此函数可以转换为布尔类型
-    console.log('env==>', env);
+const REGISTRATION_FILE = 'prism.manifest.json';
 
-    const config: UserConfig = {
-        /**
-         * Project root directory. Can be an absolute path, or a path relative from
-         * the location of the config file itself.
-         * 项目根目录。可以是绝对路径，还是相对路径
-         * 配置文件本身的位置。
-         * @default process.cwd()
-         */
-        root,
-        /**
-         * Configure resolver
-         * 配置解析器
-         */
-        resolve: {
-            alias: [
-                {
-                    find: '@',
-                    replacement: fileURLToPath(new URL('./src', import.meta.url)), //resolve(root, 'src'),
-                },
-            ],
+/** 开发和静态部署对外提供同一份注册信息，不需要执行远端应用脚本来读取菜单。 */
+function registrationPlugin(app: ApplicationRegistration): Plugin {
+    const source = JSON.stringify({ ...app, version: 1 });
+    return {
+        name: 'prism:registration',
+        configureServer(server) {
+            server.middlewares.use((request, response, next) => {
+                if (request.url?.split('?')[0] !== `/${REGISTRATION_FILE}`) {
+                    return next();
+                }
+                response.setHeader('Content-Type', 'application/json; charset=utf-8');
+                response.setHeader('Access-Control-Allow-Origin', '*');
+                response.setHeader('Cache-Control', 'no-store');
+                response.end(source);
+            });
         },
-
-        server: {
-            // 默认为'127.0.0.1'，如果将此设置为 `0.0.0.0` 或者 `true` 将监听所有地址，包括局域网和公网地址
-            host: true,
-            //项目端口号
-            port: 3100,
-            /**自动打开浏览器页面 */
-            open: true,
-            // 从.env加载代理配置
-            // proxy: createProxy(VITE_PROXY)
+        generateBundle() {
+            this.emitFile({ type: 'asset', fileName: REGISTRATION_FILE, source });
         },
-        /**
-         * Array of vite plugins to use.
-         * vite插件数组。
-         */
-        plugins: [vue()],
     };
-    return config;
+}
+
+export function createViteConfig({ mode, command, isPreview }: ConfigEnv, app?: ApplicationRegistration): UserConfig {
+    const root = process.cwd();
+    const { env, port } = loadAppEnv(mode, root);
+
+    let base = '/';
+    if (app && (command === 'build' || isPreview)) {
+        // 插件将入口改写为动态 import，需要从子应用而非主应用的源加载。
+        const url = new URL(env.VITE_PUBLIC_BASE || `http://localhost:${port}/`);
+        if (!['http:', 'https:'].includes(url.protocol) || url.search || url.hash || url.username || url.password) {
+            throw new Error('VITE_PUBLIC_BASE 必须是 HTTP(S) 目录地址');
+        }
+        base = url.href.endsWith('/') ? url.href : `${url.href}/`;
+    }
+
+    const server = { host: true, port, strictPort: true, open: false };
+    return {
+        root,
+        base,
+        resolve: { alias: { '@': resolve(root, 'src') }, dedupe: ['vue'] },
+        css: { preprocessorOptions: { scss: { api: 'modern-compiler' } } },
+        server,
+        preview: server,
+        plugins: [vue(), app && registrationPlugin(app), app && qiankun(app.name, { useDevMode: command === 'serve' })],
+    };
 }

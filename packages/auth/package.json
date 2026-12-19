@@ -1,0 +1,22 @@
+{
+    "name": "@prism/auth",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "exports": "./src/index.ts",
+    "scripts": {
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@prism/api": "workspace:*",
+        "@prism/request": "workspace:*"
+    },
+    "peerDependencies": {
+        "vue": "^3.5.46"
+    },
+    "devDependencies": {
+        "@setting/tsconfig": "workspace:*",
+        "typescript": "^5.9.3",
+        "vue": "^3.5.46"
+    }
+}

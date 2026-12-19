@@ -1,0 +1,20 @@
+{
+    "Vue 3 + SCSS": {
+        "scope": "vue",
+        "prefix": "vue3-scss",
+        "body": [
+            "<script setup lang=\"ts\">",
+            "$1",
+            "</script>",
+            "",
+            "<template>",
+            "    <div>$2</div>",
+            "</template>",
+            "",
+            "<style scoped lang=\"scss\">",
+            "$0",
+            "</style>"
+        ],
+        "description": "Vue 3 TypeScript 组件与局部 SCSS 样式"
+    }
+}

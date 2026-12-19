@@ -1,0 +1,30 @@
+{
+    "name": "prism-host",
+    "private": true,
+    "version": "0.0.0",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vue-tsc --noEmit && vite build",
+        "preview": "vite preview"
+    },
+    "dependencies": {
+        "@prism/api": "workspace:*",
+        "@prism/auth": "workspace:*",
+        "@prism/micro": "workspace:*",
+        "@prism/mock": "workspace:*",
+        "@prism/request": "workspace:*",
+        "@prism/stores": "workspace:*",
+        "@prism/ui": "workspace:*",
+        "vue": "^3.5.46",
+        "vue-router": "^4.6.5"
+    },
+    "devDependencies": {
+        "@setting/tsconfig": "workspace:*",
+        "@setting/vite": "workspace:*",
+        "qiankun": "^2.10.16",
+        "typescript": "^5.9.3",
+        "vite": "^5.4.21",
+        "vue-tsc": "^2.2.12"
+    }
+}
