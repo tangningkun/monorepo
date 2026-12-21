@@ -2,7 +2,7 @@
 
 [快速开始](../../README.md) · [接入子应用](./development.md) · [部署与排障](./deployment.md)
 
-项目采用 **Vite + Vue 3 + TypeScript + Qiankun**，由 [pnpm 工作区](../../pnpm-workspace.yaml) 管理依赖。一个模块是一套能独立打开的 Vue 应用，有自己的入口 HTML、状态和构建产物，按需使用 Vue Router。主应用不导入子应用的页面源码，只在用户进入对应路径时加载。当前布局一次展示一个子应用。
+项目采用 **Vite + Vue 3 + TypeScript + Qiankun + Pinia**，由 [pnpm 工作区](../../pnpm-workspace.yaml) 管理依赖。一个模块是一套能独立打开的 Vue 应用，有自己的入口 HTML、状态和构建产物，按需使用 Vue Router。主应用不导入子应用的页面源码，只在用户进入对应路径时加载。当前布局一次展示一个子应用。
 
 平台页面属于 Host：登录、首页以及 `arch` 模式下的[用户管理](../prism-host/src/pages/users.vue)。[内置目录](../prism-host/src/modules/native.ts)与在线微应用合并后执行同一页面授权过滤，统一生成导航、搜索、收藏和标签。Host 页使用 `kind: 'host'`，没有远程 `entry`，路由直接懒加载 Host 视图；只有 `kind: 'micro'` 的目标交给 Qiankun。用户管理保留 `/system/users` 和 `prism-system:users` 标识，但不需要原系统管理子应用或 3105。
 
@@ -40,12 +40,13 @@ flowchart TD
 | [@prism/request](../../packages/request/src/index.ts) | 类型化 HTTP 客户端、可替换传输、取消、超时和错误归一化 | Vue、UI、路由、认证和权限 |
 | [@prism/api](../../packages/api/src/index.ts) | 基于请求客户端实现会话接口，校验、转换并筛选业务字段 | 保存会话或控制界面 |
 | [@prism/auth](../../packages/auth/src/index.ts) | 使用注入的 `SessionApi` 管理会话、受保护请求、只读快照及 Vue 权限判断 | 固定业务接口地址、导航和提示 UI |
+| [@prism/stores](../../packages/stores/src/index.ts) | 安装和释放应用专属 Pinia、按字段持久化、账号级 Store 重置 | 业务 Store、会话和权限事实来源 |
 | [工作台](../prism-workbench/src/) | 应用总览（指标、趋势、待办与在线快捷入口）、日程中心、消息调试、运行信息 | 维护另一份模块清单 |
 | [数据看板](../prism-analytics/src/) / [任务清单](../prism-tasks/src/) | 趋势分析与经营报表 / 任务列表与任务看板 | 直接访问其他子应用实例 |
 | [组件库](../prism-library/src/) | 综合示例、图标、16 个组件的 63 个交互示例、源码和双语 API | 代替共享包实现控件或表格 |
 | [@prism/ui](../../packages/ui/index.ts) | 主题变量、共享组件、Lucide 与离线 Iconify 注册表 | 应用路由和业务数据 |
 | [@prism/mock](../../packages/mock/index.ts) | 指标、任务、通知等模拟数据及延迟工具 | 用户认证、远程持久化 |
-| [@prism/micro](../../packages/micro/src/index.ts) | 注册类型、`HostBridge`、`MicroContext`、挂载与清理；可选路由工厂和页面出口 | 业务视图、应用状态库 |
+| [@prism/micro](../../packages/micro/src/index.ts) | 注册类型、`HostBridge`、`MicroContext`、挂载与清理；为每次挂载安装独立 Pinia，提供可选路由工厂和页面出口 | 业务视图、业务 Store |
 | [@setting/vite](../../settings/vite/src/index.ts) | Vue 插件、别名、端口、Qiankun 插件、注册 JSON 和资源地址 | 业务模块列表和路由排序 |
 
 `@prism/micro` 在工作区中以 TypeScript 源码被应用消费，`@setting/vite` 先用 `unbuild` 生成构建工具。`dedupe: ['vue']` 让同一次 Vite 构建中的适配器和应用引用同一份 Vue，并不保证跨独立构建产物共享 Vue 实例。
@@ -104,7 +105,15 @@ flowchart TD
 3. **运行中更新**：浏览器标签页重新可见时刷新当前用户。同账号资料或权限变化时取消旧请求并发布新快照；身份消失或账号改变时要求重新登录。受保护请求由 `session.run()` 执行，403 提示无权操作但保留身份，并发 401 只触发一次过期回跳。
 4. **会话结束**：过期保留原地址，主动退出直接回 `/login`。两者都会取消在途请求、清空身份和授权目录、卸载微应用及页面缓存。主动退出先清本地状态，再调用远程退出；失败会提示，不恢复旧会话。旧请求即使迟到也不能覆盖新账号。
 
-[缓存归属](../prism-host/src/session/cache.ts)由 `prism:workspace-owner` 标记，仅用于隔离本标签页的数据，不作为登录依据。同一用户刷新时保留工作区；匿名或更换账号时清理标签、模拟任务、通知和锁屏。语言、时区、主题和用户选择记住的用户名保留。
+[缓存归属](../prism-host/src/session/cache.ts)由 `prism:workspace-owner` 标记，仅用于隔离本标签页的数据，不作为登录依据。同一用户刷新时保留工作区；匿名或更换账号时清理标签、收藏、最近访问、模拟任务、通知和锁屏缓存，同步重置账号级 Store。语言、时区、主题和用户选择记住的用户名保留。
+
+## 状态所有权
+
+- [Host Store](../prism-host/src/stores/) 管理时区、侧栏偏好、布局、标签、微应用加载状态和通知。标签只保存页面键、固定状态和完整路由；首轮发现完成后按当前授权目录恢复，之后移除离线或失权的页面。用户、权限和在线目录仍分别由 `@prism/auth` 与发现器提供，不写入 Pinia 副本。
+- Host 与每个独立或嵌入应用各自创建 Pinia。`HostBridge` 只传接口与快照，不传 Store、Pinia 或 Vue 响应式对象。`@prism/ui` 继续统一管理主题、字号和语言。
+- 同模块切页及局部刷新不更换 Pinia；局部刷新仅重建指定页面。分析概览与报表共享本次挂载的分析历史，各自的周期、日期筛选和图表光标仍是页面状态。整体卸载释放实例和 Store 订阅，重新进入时重新创建。
+
+具体接入见 [Pinia 状态管理](./development.md#pinia-状态管理)。
 
 ## 主题与数据共享
 
@@ -135,18 +144,18 @@ sequenceDiagram
     H->>Q: 当前页在线且已获授权，调用 loadMicroApp
     Q->>A: 首次加载入口并 bootstrap
     Q->>A: mount({ container, basePath, host })
-    A->>V: 创建实例、安装权限订阅、setup、挂载到子应用根节点
+    A->>V: 创建 Vue 和 Pinia、安装权限订阅、setup、挂载
     V-->>H: host.notify 或 host.openModule
     H->>Q: 切换模块、离线、撤销页面权限或会话结束
     Q->>A: unmount
-    A->>V: app.unmount() 并取消权限订阅
+    A->>V: app.unmount()、取消订阅并释放 Pinia
     A->>A: 调用 setup 返回的清理函数
-    Note over Q,V: 再次进入时重新创建 Vue 实例和路由
+    Note over Q,V: 再次进入时重新创建 Vue、路由和 Pinia
 ```
 
 - [加载器](../prism-host/src/utils/qiankun/index.ts) 在 `startMicroApps` 中启动 Qiankun，关闭预取并启用实验性样式隔离。它监听已确认路由对应的[授权目标](../prism-host/src/modules/access.ts)。目标变化时立即递增 `revision`，使旧实例的通信接口失效；队列串行卸载旧实例、销毁页面缓存并清理挂载点，只为最后确认的目标创建容器并调用 `loadMicroApp`。登录页可探测 JSON，但不加载业务脚本。
 - 同模块内切换已授权页面不重挂。当前模块离线、注册内容或获授权的页面集合变化时卸载旧实例，当前页仍获授权才重新挂载。仅操作权限变化时，通过订阅更新入口和操作判断。
-- `createMicroApp(App, setup?, messages?)` 每次挂载新建实例、安装国际化、提供上下文。独立模式直接挂载本页的 `#app`；嵌入时只在传入容器内查找 `#app`，找不到就报错，不能回退到宿主根节点。嵌入时用 Qiankun 实例名设置 Vue 的 `idPrefix`，避免 `useId()` 生成的表单、弹窗标题等 ID 与宿主重复。卸载时取消订阅、卸载 Vue，再执行 `setup` 返回的清理函数。
+- `createMicroApp(App, setup?, messages?)` 每次挂载新建 Vue 和 Pinia、安装国际化、提供上下文。`setup(app, context, pinia)` 可在组件外显式访问本次实例。独立模式直接挂载本页的 `#app`；嵌入时只在传入容器内查找 `#app`，找不到就报错，不能回退到宿主根节点。嵌入时用 Qiankun 实例名设置 Vue 的 `idPrefix`，避免 `useId()` 生成的表单、弹窗标题等 ID 与宿主重复。卸载时取消订阅、卸载 Vue、释放 Store，再执行 `setup` 返回的清理函数。
 - `useMicro()` 返回 `{ basePath, host }`，独立时 `host` 为 `undefined`。`host.openModule(name)` 仅打开当前用户有权访问的在线模块的默认页。`host.notify(message)` 显示约 3.5 秒，后续消息会替换它。已失效的实例不能发起导航或通知。
 - `host.modules` 是按当前会话授权过滤的只读可用列表，包含在线微应用和已启用的 Host 内置模块。内置模块没有 `entry`，快捷入口通过 `host.openModule` 导航，不显示独立站点链接。[工作台](../prism-workbench/src/pages/micro/home.vue) 用本地 `shallowRef` 保存初值，通过 `host.onModulesChange?.(listener)` 更新，卸载时调用返回的取消函数。语言、页面导航和缓存失效也通过约定的接口同步，不依赖跨构建的 Vue 响应式对象或 Qiankun `update`。
 - `host.session?.current()` 返回只读用户、角色和权限快照，失效实例只能读到 `null`。[权限适配器](../../packages/auth/src/permissions.ts)通过 `host.session?.subscribe(listener)` 更新子应用自己的响应式引用，卸载时取消订阅。桥上不传令牌、Vue 实例或可变状态库。嵌入时缺少权限桥或生产独立运行时，任务写操作默认拒绝；[独立开发身份](./development.md#请求会话与权限)须显式启用。

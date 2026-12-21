@@ -24,7 +24,7 @@ Copy-Item -LiteralPath "$source\src\vite-env.d.ts" -Destination "$target\src"
 Set-Content -LiteralPath "$target\.env" -Value 'VITE_PORT=3105' -Encoding ascii
 ```
 
-将新目录中复制的 [package.json](../prism-analytics/package.json) 的 `name` 改为 `prism-reports`，保留原来的版本和 `dev`、`build`、`preview` 脚本。接入示例的运行依赖为 `vue`、`@prism/micro` 和 `@prism/ui`；新业务不保留 `@prism/mock`，调用真实接口时在 `dependencies` 声明 `"@prism/api": "workspace:*"`，静态数据仅用于组件示例和单元测试。只做单页时可以移除 `vue-router`。工作区内的包使用 `workspace:*`，不要在各子应用单独安装图标库。保留 [tsconfig.json](../prism-analytics/tsconfig.json) 的 `moduleResolution: "bundler"` 以解析图标包的子路径导出。根脚本按 `apps/prism-*` 目录筛选应用，采用上述命名即可参与批量开发、构建和预览。
+将新目录中复制的 [package.json](../prism-analytics/package.json) 的 `name` 改为 `prism-reports`，保留原来的版本和 `dev`、`build`、`preview` 脚本。接入示例的运行依赖为 `vue`、`@prism/micro` 和 `@prism/ui`；使用 Store 时再声明 `"@prism/stores": "workspace:*"`。新业务不保留 `@prism/mock`，调用真实接口时在 `dependencies` 声明 `"@prism/api": "workspace:*"`，静态数据仅用于组件示例和单元测试。只做单页时可以移除 `vue-router`。工作区内的包使用 `workspace:*`，不要在各子应用单独安装图标库。保留 [tsconfig.json](../prism-analytics/tsconfig.json) 的 `moduleResolution: "bundler"` 以解析图标包的子路径导出。根脚本按 `apps/prism-*` 目录筛选应用，采用上述命名即可参与批量开发、构建和预览。
 
 编辑新应用的 [HTML 入口副本](../prism-analytics/index.html)，将标题改为 `Prism Web · 报表中心`，保留以下挂载点和模块脚本：
 
@@ -282,6 +282,26 @@ function clearSearch() {
 内部重命名不改变公开契约。用 `const { open: isPanelOpen } = useFloatingPanel(...)` 为返回值取别名；用 `defineExpose({ openLock: openLockDialog })` 保留调用方的方法名。同步检查 `v-model:open`、事件、插槽参数、CSS 类名和翻译插值键，例如 `t('controls.dateHelp', { year: currentYear })`。
 
 运行 `pnpm lint:eslint`。[共享 ESLint 规则](../../settings/lint/eslint.ts)仅对 `.vue` 脚本检查命名格式，允许 `const` 使用小驼峰或全大写下划线，也允许 `_`、`__` 作为回调占位参数。业务语义、布尔前缀、`Ref` 后缀和公开契约由代码评审确认。
+
+## Pinia 状态管理
+
+业务 Store 放在各应用的 `src/stores/`，从 [@prism/stores](../../packages/stores/src/index.ts) 导入 `defineStore` 和 `storeToRefs`。`createMicroApp` 已为本次挂载安装 Pinia，不要为同一个 Vue App 再安装一次。只有跨页面或跨组件复用的状态需要进入 Store。
+
+```typescript
+import { defineStore } from '@prism/stores';
+import { ref } from 'vue';
+
+export const useReportStore = defineStore('reports.workspace', () => {
+    const selectedReport = ref<string>();
+    return { selectedReport };
+});
+```
+
+在组件 `setup` 中使用 `const { selectedReport } = storeToRefs(useReportStore())`，直接从 Store 调用 action。在组件之外使用 `useReportStore(pinia)`：微应用的 `createMicroApp(App, (app, context, pinia) => { ... })` 会传入本次实例；宿主从 `installStores(app)` 的返回值取实例。不要在模块顶层获取 Store，也不要通过 `HostBridge` 共享它。
+
+- 新 Store 默认不持久化。设备偏好可参考 [Host 偏好 Store](../prism-host/src/stores/preferences.ts)，用 `persistedRef` 逐字段指定键、存储和解析校验。不要存储凭据、身份、权限或服务端业务数据。
+- Host 账号级 Store 使用 `{ resetOnAccountChange: true }`，Setup Store 自行实现 `$reset()`；会话结束时先清缓存，再重置内存。重置不能重新写入旧快照。[标签 Store](../prism-host/src/stores/tabs.ts) 单独按在线且获授权的页面恢复，不能直接反序列化整份 Store。
+- 页面切换或局部刷新不会释放应用 Store。参考 [数据看板](../prism-analytics/src/stores/analytics.ts)：概览与报表共享历史采样，筛选和图表交互仍在页面内；应用卸载后状态随 Pinia 一起释放。新业务的历史数据仍须使用真实 API。
 
 ## 共享样式与主题
 

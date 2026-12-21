@@ -97,17 +97,26 @@ export function createMicroApp(root: Component, setup?: Setup, messages?: AppMes
         let cleanup: (() => void) | void;
         dispose = () => {
             try {
-                unsubscribe?.();
-                if (isMounted) {
-                    app.unmount();
-                } else {
-                    // Vue 只对成功挂载的应用执行 onUnmount，启动失败时要显式清理。
-                    unsubscribePermissions?.();
-                    disposeI18n?.();
+                try {
+                    unsubscribe?.();
+                } finally {
+                    if (isMounted) {
+                        app.unmount();
+                    } else {
+                        // Vue 只对成功挂载的应用执行 onUnmount。
+                        try {
+                            unsubscribePermissions?.();
+                        } finally {
+                            disposeI18n?.();
+                        }
+                    }
                 }
-                cleanup?.();
             } finally {
-                stores.dispose();
+                try {
+                    cleanup?.();
+                } finally {
+                    stores.dispose();
+                }
             }
         };
         try {

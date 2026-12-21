@@ -36,18 +36,21 @@ export const useTabsStore = defineStore(
         }
 
         function syncTabs(pages: readonly ShellPage[], isDiscovered: boolean, fullPath: string, page?: ShellPage) {
-            const currentPage = page && pages.find(({ key, path }) => key === page.key && path === page.path);
+            const findPage = (tab: ShellPage) => pages.find(({ key, path }) => key === tab.key && path === tab.path);
+            const currentPage = page && findPage(page);
             const isCatalogChanged = isDiscovered && catalog !== pages;
             if (isCatalogChanged) {
                 const pending = catalog ? [] : tabs.value;
                 tabs.value = restoreTabs(catalog ? serializeTabs() : readSnapshot(), pages);
                 catalog = pages;
                 for (const tab of pending) {
-                    const allowed = pages.find(({ key, path }) => key === tab.key && path === tab.path);
+                    const allowed = findPage(tab);
                     if (allowed) {
                         visit(tabs.value, { ...allowed, pinned: tab.pinned }, tab.fullPath);
                     }
                 }
+            } else if (!isDiscovered && tabs.value.some((tab) => !findPage(tab))) {
+                tabs.value = tabs.value.filter(findPage);
             }
             if (currentPage) {
                 visit(tabs.value, currentPage, fullPath);

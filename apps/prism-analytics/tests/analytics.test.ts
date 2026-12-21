@@ -1,9 +1,30 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createApp } from 'vue';
 import { traffic } from '@prism/mock';
+import { installStores } from '@prism/stores';
 import { comparePeriods, dailyReport, datedTraffic, relativeChange } from '../src/analytics';
+import { useAnalyticsStore } from '../src/stores/analytics';
 
 const history = datedTraffic(new Date(2026, 0, 5, 0, 15));
+
+test('同一挂载共享分析历史，重新挂载后重新创建样本', (t) => {
+    const createTestStores = () => installStores(createApp({}));
+    const first = createTestStores();
+    t.after(first.dispose);
+    const original = useAnalyticsStore(first.pinia);
+    assert.equal(useAnalyticsStore(first.pinia).history, original.history);
+    first.dispose();
+
+    const second = createTestStores();
+    t.after(second.dispose);
+    const fresh = useAnalyticsStore(second.pinia);
+    assert.notEqual(fresh.history, original.history);
+    assert.equal(
+        comparePeriods(fresh.history, 14).current.at(-1)?.date,
+        dailyReport(fresh.history, null).rows.at(-1)?.date,
+    );
+});
 
 test('近 7 天与前 7 天沿用共享数据，按选中指标计算日均、峰值和环比', () => {
     const { current, previous, cards } = comparePeriods(history, 7);

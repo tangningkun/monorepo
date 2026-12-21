@@ -4,6 +4,8 @@
 
 当前已有 Host 首页、动态路由、主题、双语、表单和数据表格。[Prism-Arch 接入](./prism-arch-integration.md)已覆盖真实认证、授权和当前租户的用户管理。用户管理是 Host 内置页，不再依赖 3105 子应用。任务、工作台、分析和 Host 通知仍有演示数据，**切换到 `arch` 会话不等于业务已去 Mock**。文末性能指标是验收目标。
 
+状态管理首批已接入 [Pinia](./development.md#pinia-状态管理)：包括宿主偏好、布局、标签、加载状态、通知和分析历史，各应用使用独立实例，会话和授权继续由 `@prism/auth` 管理。这不替代业务去 Mock、真实接口回归或租户切换契约。
+
 ## 联合开发边界
 
 2026-12-18 已确认：**业务运行只接真实接口；组件示例和单元测试可以使用静态样例及受控测试替身。** 联合方案基于前后端当前源码核对，不是新一轮真实环境验收。方案阶段只更新前端文档；后续已实施的图标首批见下文记录，不代表业务工作包或后端能力完成，未修改 Prism-Arch 代码或数据库。
@@ -22,7 +24,7 @@
 | 角色、授权、租户、设置 | Prism-Arch 已有对应管理 API；Platform 已有租户初始化状态和目录并发版本 | 现有通用管理 API 使用 Bearer，不能认为浏览器已有 Cookie 可直接调用；需要先交付浏览器接入契约 |
 | 会话权限 | [Arch 会话适配](../../packages/api/src/prism-arch.ts)将 `Arch.Identity.Manage` 映射为 `prism-system:users` | 当前 Web 会话只公布其已使用的身份管理权限；新增页面和动作前先扩展有效权限视图，不靠前端角色名推断权限 |
 | 任务与日程 | [任务模型](../../packages/mock/tasks.ts)和[任务会话](../../packages/mock/task-session.ts)仍使用数字 ID、`done`／`inProgress` 与 `sessionStorage` | 任务业务所有者、真实 ID、状态机、日期、并发和幂等协议待确认；不能把演示类型直接当后端 DTO |
-| 工作台、分析、通知 | [分析数据](../prism-analytics/src/analytics.ts)、工作台指标及 [Host 通知](../prism-host/src/components/notification-center.vue)仍读取 Mock | 通知也必须纳入去 Mock；指标、报表、未读计数和已读状态需要所属业务的真实接口 |
+| 工作台、分析、通知 | [分析数据](../prism-analytics/src/analytics.ts)、工作台指标及 [Host 通知](../prism-host/src/stores/notifications.ts)仍读取 Mock | 通知也必须纳入去 Mock；指标、报表、未读计数和已读状态需要所属业务的真实接口 |
 | 组件与图标 | [UI 入口](../../packages/ui/index.ts)已有基础控件、Form、DataGrid；[图标注册表](../../packages/ui/icons.ts)已有 178 个离线图标及可信本地 SVG 支持，图库具备分类、双语检索和 SVG 导出 | 平台管理组合能力、远程选项及真实页面消费仍需交付；图标按消费场景继续维护与治理，不重写已有控件或整包引入图标 |
 
 接口事实以 Prism-Arch 当前 Controller、Contracts 和《Prism Web 同源接入》为准。通用 Swagger 不包含当前 `PrismWebController`，不能只凭 Swagger 判断 Web 接口是否完整。

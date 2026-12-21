@@ -1,6 +1,6 @@
 # Prism Web · Vue 微前端工作区
 
-**Prism Web**（`prism-web`）是与后端 `Prism-Arch` 配套的前端工作区，使用 **Vite + Vue 3 + TypeScript + Qiankun** 和 pnpm。`pnpm dev` 启动演示环境，`pnpm dev:arch` 接入真实登录、权限和用户管理。配置和联调步骤见 [Prism-Arch 接入指南](./apps/docs/prism-arch-integration.md)。
+**Prism Web**（`prism-web`）是与后端 `Prism-Arch` 配套的前端工作区，使用 **Vite + Vue 3 + TypeScript + Qiankun + Pinia** 和 pnpm。`pnpm dev` 启动演示环境，`pnpm dev:arch` 接入真实登录、权限和用户管理。配置和联调步骤见 [Prism-Arch 接入指南](./apps/docs/prism-arch-integration.md)。
 
 后续采用“**业务只接真实 API，静态数据仅用于组件示例和单元测试**”的[联合开发方案](./apps/docs/development-plan.md#联合开发边界)。当前任务、日程、分析、工作台指标及 Host 通知仍有演示数据，`dev:arch` 不会自动替换它们；当前产物尚不是全业务真实接入版本。
 
@@ -47,6 +47,7 @@ pnpm dev
 
 - [架构与运行机制](./apps/docs/architecture.md)：模块边界、注册校验、路由、生命周期和通信。
 - [统一页面路由](./apps/docs/routing-design.md)：增量注册、导航桥、浏览器历史、标签与页面缓存。
+- [Pinia 状态管理](./apps/docs/development.md#pinia-状态管理)：各应用实例隔离、Setup Store、字段持久化和会话重置。
 - [请求、会话与权限](./apps/docs/development.md#请求会话与权限) · [任务 B 验收记录](./apps/docs/parallel-b-request-auth.md#前端验收记录)：开发身份、操作权限、故障模拟和待联调协议。
 - [子应用接入指南](./apps/docs/development.md)：以第 5 个子应用报表中心（3105）演示注册、分组、加页、独立运行、嵌入和停用。
 - [组件开发指南](./apps/docs/component-architecture.md) · [19 组基础控件与表单](./apps/docs/forms-and-controls.md) · [任务 A 验收记录](./apps/docs/parallel-a-forms.md#前端验收记录)：使用 `@prism/ui`，增加控件、双语示例和 API。

@@ -98,9 +98,9 @@ interface PageNavigation {
 ## 标签与页面缓存
 
 - Host 首页始终显示在标签栏首位。最近访问只记录已匹配的授权页面键（包括 Host 内置页），最多保留五项，从当前可用的授权目录生成链接，退出或切换账号时清除。
-- [标签栏](../prism-host/src/components/page-tabs.vue)在已登录且首轮探测完成后按授权目录恢复 `sessionStorage` 的 `prism:tabs`，匿名时不保存。[恢复逻辑](../prism-host/src/router/tabs.ts)核对页面键和路径、去重，过滤失效、离线或无权项；标题、图标取当前目录。无有效记录时仅恢复授权目录中标记为 `pinned` 的页面。每页一个标签，查询或锚点变化只更新 `fullPath`。
+- [标签 Store](../prism-host/src/stores/tabs.ts)在已登录且首轮探测完成后按授权目录恢复 `sessionStorage` 的 `prism:tabs`。匿名或首轮探测尚未完成时不写入；退出和会话过期同步清理内存标签及缓存。[恢复逻辑](../prism-host/src/router/tabs.ts)核对页面键和路径、去重，过滤失效、离线或无权项；标题、图标取当前目录。无有效记录时仅恢复授权目录中标记为 `pinned` 的页面。每页一个标签，查询或锚点变化只更新 `fullPath`。
 - 固定项不参与批量关闭，但离线或撤权时一样会被移除。关闭活动页时优先切到右邻，其次左邻，再回首页。授权目录变化时重新校验标签，已打开的标签不保证应用实例常驻。
-- [PageOutlet](../../packages/micro/src/page-outlet.vue) 为每个页面建立独立的 `KeepAlive`，按 `页面 ID:版本号` 区分。关闭或局部刷新通过 `invalidatePage` → `host.onInvalidate` 传递不含查询和锚点的公开绝对路径，仅更新目标页的版本，其他页的输入保留。单页应用只重建根视图。
+- [PageOutlet](../../packages/micro/src/page-outlet.vue) 为每个页面建立独立的 `KeepAlive`，按 `页面 ID:版本号` 区分。关闭或局部刷新通过 `invalidatePage` → `host.onInvalidate` 传递不含查询和锚点的公开绝对路径，仅更新目标页的版本，其他页的输入保留。单页应用只重建根视图。局部刷新不重建 Pinia，只有应用整体卸载时才释放本次 Store。
 - Host 用户管理不缓存账号列表或编辑草稿，离开时取消读取并卸载表单。局部刷新通过同一 `invalidatePage` 更新该 Host 视图的版本，重新读取列表，不重载整个宿主。旧页面键继续用于收藏、最近访问和标签，恢复时仍按当前授权目录校验。
 - 缓存仅在本次挂载内有效。跨应用、离线、当前模块注册信息或授权页面变化、会话结束时，宿主卸载原实例并销毁缓存。仅操作权限改变时，子应用通过会话订阅更新写入口和交互状态，操作执行前再次校验权限。
 

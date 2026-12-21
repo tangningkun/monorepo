@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue';
 import { createSession, type Credentials, type Session } from '@prism/auth';
 import { httpSession } from './configuration';
-import { syncAccountCache } from './cache';
+import { watchAccountCache } from './cache';
 
 export let session: Session;
 export let demoAccount: Credentials | undefined;
@@ -15,12 +15,10 @@ export async function initSession(events: Parameters<typeof createSession>[1], r
         demoAccount = demo.demoAccount;
     }
     session = createSession(api, events);
+    const stopAccountCache = watchAccountCache(session, resetAccount);
     const stop = watch(
         session.phase,
         (phase) => {
-            if (phase === 'authenticated' || phase === 'anonymous') {
-                syncAccountCache(session.snapshot.value?.user.id, resetAccount);
-            }
             if (phase === 'authenticated') {
                 expired.value = false;
             }
@@ -28,6 +26,7 @@ export async function initSession(events: Parameters<typeof createSession>[1], r
         { flush: 'sync' },
     );
     return () => {
+        stopAccountCache();
         stop();
         session.dispose();
     };

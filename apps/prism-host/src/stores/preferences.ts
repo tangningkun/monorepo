@@ -1,20 +1,15 @@
 import { defineStore, persistedRef } from '@prism/stores';
 
-export const TIME_ZONES: readonly string[] = [
-    'America/New_York',
-    'Europe/London',
-    'Asia/Shanghai',
-    'Asia/Tokyo',
-    'Asia/Seoul',
-];
+export const TIME_ZONES = ['America/New_York', 'Europe/London', 'Asia/Shanghai', 'Asia/Tokyo', 'Asia/Seoul'] as const;
+type TimeZone = (typeof TIME_ZONES)[number];
 
 export const usePreferencesStore = defineStore('host.preferences', () => {
     const storage = () => localStorage;
-    const timeZone = persistedRef<string>('Asia/Shanghai', {
+    const timeZone = persistedRef<TimeZone>('Asia/Shanghai', {
         key: 'prism:zone',
         storage,
         // Intl 只能使用有效的 IANA 名称，旧偏好也须经过校验。
-        parse: (raw) => (TIME_ZONES.includes(raw) ? raw : undefined),
+        parse: (raw) => TIME_ZONES.find((zone) => zone === raw),
     });
     const isSidebarCollapsed = persistedRef<boolean>(false, {
         key: 'prism:collapsed',
