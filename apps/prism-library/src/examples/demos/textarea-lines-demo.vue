@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useI18n, SysUiTextarea } from '@prism/ui';
+import { Textarea as ATextarea } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const { locale } = useI18n();
+/** 按当前语言选择交接清单和行数提示的中文或英文文案。 */
 const label = (zh: string, en: string) => (locale.value === 'en' ? en : zh);
 const text = ref('');
 </script>
 
 <template>
-    <sys-ui-textarea
-        v-model="text"
+    <a-textarea
+        v-model:value="text"
         :rows="3"
         :aria-label="label('交接清单', 'Handover list')"
         :placeholder="label('每行输入一项', 'One item per line')"

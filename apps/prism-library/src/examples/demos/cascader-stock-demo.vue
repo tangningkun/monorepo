@@ -1,50 +1,47 @@
 <script setup lang="ts">
-import { ref } from 'vue';
-import { SysUiCascader, SysUiTag, useI18n, type Option, type OptionKey } from '@prism/ui';
+import { ref, computed, h } from 'vue';
+import { Cascader as ACascader, Tag as ATag } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
-const products: Option[] = [
-    {
-        value: 'notebook',
-        label: '笔记本',
-        labelEn: 'Notebook',
-        children: [
-            { value: 'a4', label: 'A4', disabled: true },
-            { value: 'a5', label: 'A5' },
-        ],
-    },
-    {
-        value: 'pen',
-        label: '钢笔',
-        labelEn: 'Pen',
-        children: [
-            { value: 'fine', label: '细尖', labelEn: 'Fine' },
-            { value: 'medium', label: '中尖', labelEn: 'Medium' },
-        ],
-    },
-];
 const { locale } = useI18n();
-const item = ref<OptionKey[]>([]);
+
+const item = ref<string[]>([]);
+const options = computed(() => {
+    const english = locale.value === 'en';
+    /** 每个可选规格使用独立的标签节点，避免多处复用同一个 VNode。 */
+    const inStock = () => h(ATag, { color: 'success' }, () => (english ? 'In stock' : '有货'));
+    const soldOut = h(ATag, { color: 'warning' }, () => (english ? 'Sold out' : '售罄'));
+    return [
+        {
+            value: 'notebook',
+            label: english ? 'Notebook' : '笔记本',
+            children: [
+                { value: 'a4', disabled: true, label: h('span', ['A4 ', soldOut]) },
+                { value: 'a5', label: h('span', ['A5 ', inStock()]) },
+            ],
+        },
+        {
+            value: 'pen',
+            label: english ? 'Pen' : '钢笔',
+            children: [
+                { value: 'fine', label: h('span', [english ? 'Fine ' : '细尖 ', inStock()]) },
+                { value: 'medium', label: h('span', [english ? 'Medium ' : '中尖 ', inStock()]) },
+            ],
+        },
+    ];
+});
 </script>
 
 <template>
-    <sys-ui-cascader
-        v-model="item"
-        :options="products"
+    <a-cascader
+        v-model:value="item"
+        class="w-full"
+        :options="options"
         :aria-label="locale === 'en' ? 'Stationery' : '文具规格'"
         :placeholder="locale === 'en' ? 'Choose stationery' : '选择文具'"
-        clearable
-    >
-        <template #option="{ option, label, path }">
-            {{ label }}
-            <sys-ui-tag v-if="option.disabled" tone="warning" size="sm">{{
-                locale === 'en' ? 'Sold out' : '售罄'
-            }}</sys-ui-tag>
-            <sys-ui-tag v-else-if="path.length === 2" tone="success" size="sm">{{
-                locale === 'en' ? 'In stock' : '有货'
-            }}</sys-ui-tag>
-        </template>
-    </sys-ui-cascader>
-    <output v-if="item.length"
+        allow-clear
+    />
+    <output v-if="item?.length"
         >{{ locale === 'en' ? 'Item code:' : '商品编号：' }} {{ item.join('-').toUpperCase() }}</output
     >
 </template>

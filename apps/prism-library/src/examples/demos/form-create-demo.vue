@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useI18n, SysUiForm, SysUiButton, fieldFor, type SubmitPayload } from '@prism/ui';
-import type { Task } from '@prism/mock';
+import { Button as AButton } from 'ant-design-vue';
+import { useI18n, PrismForm, fieldFor, type SubmitPayload } from '@prism/ui';
+import type { Task } from '@prism/domain';
 const { locale } = useI18n();
+/** 按当前语言选择新建任务表单的中文或英文文案。 */
 const label = (zh: string, en: string) => (locale.value === 'en' ? en : zh);
 type Draft = Pick<Task, 'title' | 'priority' | 'done'>;
 const options = [
@@ -27,7 +29,7 @@ const result = ref<SubmitPayload<Draft>>();
 </script>
 
 <template>
-    <sys-ui-form
+    <prism-form
         :initial-values="initial"
         :fields="fields"
         :columns="2"
@@ -35,17 +37,11 @@ const result = ref<SubmitPayload<Draft>>();
         @reset="result = undefined"
     >
         <template #actions="{ submitting, reset }">
-            <sys-ui-button native-type="submit" variant="primary" :loading="submitting">{{
+            <a-button html-type="submit" type="primary" :loading="submitting">{{
                 label('新增任务', 'Add task')
-            }}</sys-ui-button>
-            <sys-ui-button @click="reset()">{{ label('重置', 'Reset') }}</sys-ui-button>
-            <output v-if="result">{{ JSON.stringify(result.model) }}</output>
+            }}</a-button>
+            <a-button @click="reset()">{{ label('重置', 'Reset') }}</a-button>
+            <output v-if="result" class="wrap-anywhere">{{ JSON.stringify(result.model) }}</output>
         </template>
-    </sys-ui-form>
+    </prism-form>
 </template>
-
-<style scoped lang="scss">
-output {
-    overflow-wrap: anywhere;
-}
-</style>

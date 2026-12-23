@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { Button as AButton, Empty as AEmpty, Input as AInput, Modal as AModal } from 'ant-design-vue';
+import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { useI18n, useLocalizedTitle, SysUiDialog, SysUiEmpty, SysUiIcon, SysUiInput, SysUiModuleIcon } from '@prism/ui';
+import { useI18n, useLocalizedTitle, PrismIcon, PrismModuleIcon } from '@prism/ui';
 import { modules } from '@/modules';
 import { indexModule, matchesSearch } from '@/modules/search';
 import { homePage } from '@/router/home';
@@ -10,7 +11,7 @@ const { t } = useI18n();
 const getLocalizedTitle = useLocalizedTitle();
 const isSearchOpen = defineModel<boolean>('open', { required: true });
 const router = useRouter();
-const searchInputRef = ref<InstanceType<typeof SysUiInput>>();
+const searchInputRef = ref<{ focus(): void }>();
 const resultListRef = ref<HTMLElement>();
 const searchQuery = ref('');
 const selectedIndex = ref(0);
@@ -26,9 +27,17 @@ watch(isSearchOpen, (isOpen) => {
     if (isOpen) {
         searchQuery.value = '';
         selectedIndex.value = 0;
-        nextTick(() => searchInputRef.value?.focus());
     }
 });
+watch(
+    [isSearchOpen, searchInputRef],
+    ([open, input]) => {
+        if (open) {
+            input?.focus();
+        }
+    },
+    { flush: 'post' },
+);
 watch(searchResults, () => {
     selectedIndex.value = 0;
 });
@@ -44,12 +53,16 @@ function handleSearchKeydown(event: KeyboardEvent) {
     resultListRef.value?.children[selectedIndex.value]?.scrollIntoView({ block: 'nearest' });
 }
 
+/** 非输入法组词状态下用回车打开当前结果，防止焦点回到按钮后再次触发。 */
 function handleSearchEnter(event: KeyboardEvent) {
-    // 关闭弹窗会将焦点还给触发按钮，阻止同一次回车再次点击它。
+    if (event.isComposing || event.keyCode === 229) {
+        return;
+    }
     event.preventDefault();
     selectSearchResult(selectedIndex.value);
 }
 
+/** 按当前结果索引关闭搜索框并跳转，索引失效时保持搜索框打开。 */
 function selectSearchResult(resultIndex: number) {
     const match = searchResults.value[resultIndex];
     if (match) {
@@ -60,12 +73,12 @@ function selectSearchResult(resultIndex: number) {
 </script>
 
 <template>
-    <sys-ui-dialog v-model:open="isSearchOpen" :title="searchTitle" :width="540" :close-label="t('ui.closeDialog')">
-        <sys-ui-input
+    <a-modal v-model:open="isSearchOpen" centered destroy-on-close :title="searchTitle" :width="540">
+        <a-input
             ref="searchInputRef"
-            v-model="searchQuery"
+            v-model:value="searchQuery"
             type="search"
-            size="lg"
+            size="large"
             autofocus
             :aria-label="searchTitle"
             :placeholder="t('search.placeholder')"
@@ -74,46 +87,50 @@ function selectSearchResult(resultIndex: number) {
             aria-controls="page-results"
             :aria-activedescendant="searchResults.length ? `result-${selectedIndex}` : undefined"
             @keydown="handleSearchKeydown"
-            @enter="handleSearchEnter"
+            @press-enter="handleSearchEnter"
         >
-            <template #prefix><sys-ui-icon name="search" /></template>
-        </sys-ui-input>
-        <div id="page-results" ref="resultListRef" class="results" role="listbox" :aria-label="searchTitle">
-            <button
+            <template #prefix><prism-icon name="search" /></template>
+        </a-input>
+        <div
+            id="page-results"
+            ref="resultListRef"
+            class="results mt-3 max-h-[46dvh] overflow-auto"
+            role="listbox"
+            :aria-label="searchTitle"
+        >
+            <a-button
                 v-for="({ module, page }, index) in searchResults"
                 :id="`result-${index}`"
                 :key="page.key"
-                type="button"
+                type="text"
                 role="option"
                 tabindex="-1"
                 :aria-selected="selectedIndex === index"
                 @mousemove="selectedIndex = index"
                 @click="selectSearchResult(index)"
             >
-                <sys-ui-module-icon :icon="page.icon" />
+                <prism-module-icon :icon="page.icon" />
                 <span
                     ><small v-if="module?.hasCatalog">{{ getLocalizedTitle(module) }} / </small
                     >{{ getLocalizedTitle(page) }}</span
                 >
-                <sys-ui-icon v-if="selectedIndex === index" name="arrow" />
-            </button>
+                <prism-icon v-if="selectedIndex === index" name="arrow" />
+            </a-button>
         </div>
-        <sys-ui-empty v-if="!searchResults.length" compact :description="t('search.empty')" />
+        <a-empty v-if="!searchResults.length" :image="AEmpty.PRESENTED_IMAGE_SIMPLE" :description="t('search.empty')" />
         <template #footer
             ><small
                 >↑ ↓ {{ t('search.select') }}&emsp;Enter {{ t('search.open') }}&emsp;Esc {{ t('common.close') }}</small
             ></template
         >
-    </sys-ui-dialog>
+    </a-modal>
 </template>
 
 <style scoped lang="scss">
 .results {
-    margin-top: 12px;
-    max-height: 46dvh;
-    overflow: auto;
-
-    button {
+    .ant-btn {
+        height: auto;
+        white-space: normal;
         display: flex;
         align-items: center;
         gap: 12px;
@@ -122,7 +139,7 @@ function selectSearchResult(resultIndex: number) {
         padding: 12px;
         border-radius: var(--m-radius-md);
 
-        span {
+        > span {
             flex: 1;
         }
 

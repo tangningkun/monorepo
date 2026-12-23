@@ -3,19 +3,22 @@ import test from 'node:test';
 import { createRenderer, ref, type Component } from 'vue';
 import { defineStore, installStores, persistedRef } from '../src';
 
+/** 仅运行组件挂载和卸载生命周期，不向浏览器写入节点或属性。 */
+const noop = () => {};
 const { createApp } = createRenderer({
     createElement: () => ({}),
     createText: () => ({}),
     createComment: () => ({}),
-    insert() {},
-    remove() {},
-    setText() {},
-    setElementText() {},
-    patchProp() {},
+    insert: noop,
+    remove: noop,
+    setText: noop,
+    setElementText: noop,
+    patchProp: noop,
     parentNode: () => null,
     nextSibling: () => null,
 });
 
+/** 为每次挂载创建独立应用，未指定根组件时仅验证 Store 生命周期。 */
 function createTestApp(root: Component = { render: () => null }) {
     return createApp(root);
 }
@@ -31,6 +34,7 @@ test('每次挂载独立注入 Pinia，账号重置不会影响其他应用或�
     );
     const useDeviceStore = defineStore('device', { state: () => ({ fontSize: 14 }) });
     const root = {
+        /** 从当前应用注入的 Pinia 写入选择，验证不同挂载互不干扰。 */
         setup() {
             useAccountStore().selection = 'mine';
             return () => null;
@@ -58,6 +62,7 @@ test('每次挂载独立注入 Pinia，账号重置不会影响其他应用或�
 
 test('仅持久化已声明字段，应用卸载停止写入，重挂载校验缓存而不覆盖旧值', (t) => {
     const cache = new Map([['font', '16']]);
+    /** 多次挂载共享同一份内存缓存，用于观察持久化订阅何时停止写入。 */
     const storage = () => ({
         getItem: (key: string) => cache.get(key) ?? null,
         setItem: (key: string, value: string) => cache.set(key, value),

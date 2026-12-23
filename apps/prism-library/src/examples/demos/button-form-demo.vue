@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { SysUiButton, SysUiInput, useI18n } from '@prism/ui';
+import { Button as AButton, Form as AForm, Input as AInput } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const { locale } = useI18n();
 const nickname = ref('');
@@ -8,32 +9,22 @@ const savedName = ref('');
 </script>
 
 <template>
-    <form @submit.prevent="savedName = nickname.trim()" @reset.prevent="nickname = savedName">
-        <sys-ui-input
-            v-model="nickname"
+    <a-form
+        class="flex min-w-0 flex-wrap items-center gap-2.5 wrap-anywhere"
+        @submit="savedName = nickname.trim()"
+        @reset.prevent="nickname = savedName"
+    >
+        <a-input
+            v-model:value="nickname"
+            class="flex-[1_1_14em]"
             :aria-label="locale === 'en' ? 'Display name' : '显示名称'"
             :placeholder="locale === 'en' ? 'Display name' : '显示名称'"
-            :max-length="24"
+            :maxlength="24"
         />
-        <sys-ui-button native-type="submit" variant="primary" :disabled="!nickname.trim()">
+        <a-button html-type="submit" type="primary" :disabled="!nickname.trim()">
             {{ locale === 'en' ? 'Save' : '保存' }}
-        </sys-ui-button>
-        <sys-ui-button native-type="reset">{{ locale === 'en' ? 'Revert' : '还原' }}</sys-ui-button>
-        <output>{{ locale === 'en' ? 'Saved name:' : '已保存的名称：' }} {{ savedName || '—' }}</output>
-    </form>
+        </a-button>
+        <a-button html-type="reset">{{ locale === 'en' ? 'Revert' : '还原' }}</a-button>
+        <output class="pt-0!">{{ locale === 'en' ? 'Saved name:' : '已保存的名称：' }} {{ savedName || '—' }}</output>
+    </a-form>
 </template>
-
-<style scoped lang="scss">
-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.sys-ui-field {
-    flex: 1 1 14em;
-}
-</style>

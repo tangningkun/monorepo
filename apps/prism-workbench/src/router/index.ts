@@ -9,10 +9,10 @@ export function createAppRouter(context: MicroContext, createHistory = createWeb
         context,
         workbench,
         {
-            home: () => import('@/pages/micro/home.vue'),
-            schedule: () => import('@/pages/micro/schedule.vue'),
-            hello: () => import('@/pages/micro/hello.vue'),
-            about: () => import('@/pages/micro/about.vue'),
+            home: () => import('@/pages/home/index.vue'),
+            schedule: () => import('@/pages/schedule/index.vue'),
+            hello: () => import('@/pages/hello/index.vue'),
+            about: () => import('@/pages/about/index.vue'),
         },
         createHistory,
     );

@@ -8,6 +8,7 @@ export const useAppStore = defineStore(
         const isSearchOpen = ref(false);
         const isWorkspaceMaximized = ref(false);
 
+        /** 账号切换时关闭抽屉和搜索框，并退出工作区最大化。 */
         function $reset() {
             isDrawerOpen.value = false;
             isSearchOpen.value = false;

@@ -1,5 +1,6 @@
 import type { ShellModule } from './registry';
 
+/** 为每个页面合并模块描述、各级中英文标题和路径，生成小写检索文本。 */
 export function indexModule(module: ShellModule) {
     const groups = new Map(module.groups?.map((group) => [group.id, group]));
     return module.pages.map((page) => {
@@ -21,6 +22,7 @@ export function indexModule(module: ShellModule) {
 
 export type IndexedPage = ReturnType<typeof indexModule>[number];
 
+/** 将查询转为小写并按空白分词，要求小写索引文本包含全部词，空查询匹配所有项。 */
 export function matchesSearch(text: string, query: string) {
     return query
         .trim()

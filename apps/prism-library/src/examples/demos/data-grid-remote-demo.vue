@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import {
-    SysUiDataGrid,
-    SysUiSwitch,
-    runGridQuery,
-    useI18n,
-    type GridColumn,
-    type GridLoad,
-    type SummarySpec,
-} from '@prism/ui';
+import { Switch as ASwitch } from 'ant-design-vue';
+import { mockDelay } from '@prism/mock';
+import { PrismDataGrid, runGridQuery, useI18n, type GridColumn, type GridLoad, type SummarySpec } from '@prism/ui';
 
 interface Shipment {
     id: string;
@@ -19,6 +13,7 @@ interface Shipment {
 }
 
 const { locale } = useI18n();
+/** 按当前语言选择运单表的中文或英文文案。 */
 const label = (zh: string, en: string) => (locale.value === 'en' ? en : zh);
 const routes = ['PVG → SIN', 'CAN → HKG', 'PEK → NRT', 'SZX → SIN'];
 const shipments: Shipment[] = Array.from({ length: 37 }, (_, index) => ({
@@ -41,24 +36,10 @@ const summaries: SummarySpec[] = [
 ];
 const failNext = ref(false);
 
-function delay(signal: AbortSignal) {
-    return new Promise<void>((resolve, reject) => {
-        signal.throwIfAborted();
-        const timer = setTimeout(() => {
-            signal.removeEventListener('abort', cancel);
-            resolve();
-        }, 600);
-        function cancel() {
-            clearTimeout(timer);
-            reject(signal.reason);
-        }
-        signal.addEventListener('abort', cancel, { once: true });
-    });
-}
-
+/** 模拟远程运单查询，按请求返回分页数据和汇总，可通过开关模拟一次失败。 */
 const load: GridLoad<Shipment> = async (request, signal) => {
     const shouldFail = failNext.value;
-    await delay(signal);
+    await mockDelay(600, signal);
     if (shouldFail) {
         failNext.value = false;
         throw new Error(label('模拟请求失败，请重试。', 'Simulated request failure. Please retry.'));
@@ -70,7 +51,7 @@ const load: GridLoad<Shipment> = async (request, signal) => {
 </script>
 
 <template>
-    <sys-ui-data-grid
+    <prism-data-grid
         row-key="id"
         :load="load"
         :columns="columns"
@@ -79,7 +60,11 @@ const load: GridLoad<Shipment> = async (request, signal) => {
         :page-sizes="[5, 10, 20]"
     >
         <template #toolbar>
-            <sys-ui-switch v-model="failNext" size="sm">{{ label('下次请求失败', 'Fail next request') }}</sys-ui-switch>
+            <label class="inline-flex items-center gap-2"
+                ><a-switch v-model:checked="failNext" size="small" />{{
+                    label('下次请求失败', 'Fail next request')
+                }}</label
+            >
         </template>
-    </sys-ui-data-grid>
+    </prism-data-grid>
 </template>

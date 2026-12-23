@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { exportRows, gridCsv } from '../grid/core/csv';
-import { gridWindow, resolveLayout } from '../grid/core/layout';
-import { selectKeys, setColumnFilter, toggleSort, usesColumn } from '../grid/core/interactions';
-import type { GridColumn, GridFilter } from '../grid/core/types';
+import { exportRows, gridCsv } from '../src/grid/core/csv';
+import { gridWindow, resolveLayout } from '../src/grid/core/layout';
+import { selectKeys, setColumnFilter, toggleSort, usesColumn } from '../src/grid/core/interactions';
+import type { GridColumn, GridFilter } from '../src/grid/core/types';
 
 const rows = [
     { id: 1, text: '  =1+2', qty: -2 },

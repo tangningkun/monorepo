@@ -1,7 +1,6 @@
 import { createMicroApp } from '@prism/micro';
-import './style.scss';
 import App from './app.vue';
-import { messages } from './messages';
+import { messages } from './locales';
 import { createAppRouter } from '@/router';
 
 createMicroApp(

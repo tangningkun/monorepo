@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { SysUiButton, SysUiIcon, useI18n } from '@prism/ui';
+import { Button as AButton } from 'ant-design-vue';
+import { PrismIcon, useI18n } from '@prism/ui';
 
 const { locale } = useI18n();
 const itemCount = ref(0);
 </script>
 
 <template>
-    <sys-ui-button variant="primary" @click="itemCount++">
-        <template #icon><sys-ui-icon name="plus" size="sm" /></template>
+    <a-button type="primary" @click="itemCount++">
+        <template #icon><prism-icon name="plus" size="sm" /></template>
         {{ locale === 'en' ? 'Add item' : '添加一项' }}
-    </sys-ui-button>
-    <sys-ui-button :disabled="itemCount === 0" @click="itemCount = 0">
+    </a-button>
+    <a-button :disabled="itemCount === 0" @click="itemCount = 0">
         {{ locale === 'en' ? 'Reset' : '重置' }}
-    </sys-ui-button>
+    </a-button>
     <output>{{ locale === 'en' ? 'Total:' : '合计：' }} {{ itemCount }}</output>
 </template>

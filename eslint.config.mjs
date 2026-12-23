@@ -7,7 +7,7 @@ const loadLintConfig = require('@setting/lint/register.cjs');
 const eslintConfig = loadLintConfig('eslint.ts');
 const lintConfigDirectory = fileURLToPath(new URL('./settings/lint/', import.meta.url));
 const compat = new FlatCompat({
-    baseDirectory: lintConfigDirectory,
+    baseDirectory: fileURLToPath(new URL('.', import.meta.url)),
     resolvePluginsRelativeTo: lintConfigDirectory,
 });
 

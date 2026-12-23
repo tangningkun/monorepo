@@ -1,151 +1,78 @@
 import type { examples } from '../catalog';
+import { entry, text, type Example } from './api-helpers';
+import { feedbackApi } from './feedback-api';
+import { navigationApi } from './navigation-api';
+import { processApi } from './process-api';
+import { queryApi } from './query-api';
+import { treeApi } from './tree-api';
 
-function text(title: string, titleEn: string) {
-    return { title, titleEn };
-}
-
-type Label = ReturnType<typeof text>;
-
-function entry(name: string, type: string, zh: string, en: string, fallback?: string | Label) {
-    return { name, type, ...text(zh, en), fallback };
-}
-
-type Entry = ReturnType<typeof entry>;
-export interface Example {
-    component: string;
-    usage: Label;
-    props: Entry[];
-    events: Entry[];
-    slots: Entry[];
-    methods?: Entry[];
-    types?: Entry[];
-}
+export type { Example } from './api-helpers';
 
 const REQUIRED = text('必填', 'Required');
-const SIZE = entry('size', "'sm' | 'md' | 'lg'", '控件尺寸。', 'Control size.', "'md'");
 const DISABLED = entry('disabled', 'boolean', '禁用控件。', 'Disable interaction.', 'false');
-const PLACEHOLDER = entry('placeholder', 'string', '输入为空时的提示。', 'Hint shown when empty.');
-const CLEAR = entry('clear', '—', '点击清空按钮时触发。', 'The clear button was activated.');
-const OPEN_CHANGE = entry('open-change', 'visible: boolean', '面板打开或关闭。', 'The panel opened or closed.');
-const AFFIX_SLOTS = [
-    entry('prefix', '—', '输入内容前的图标或文字。', 'Icon or text before the input.'),
-    entry('suffix', '—', '输入内容后的单位或提示。', 'Unit or hint after the input.'),
-];
-const FOCUS_METHOD = [entry('focus', '() => void', '通过组件引用聚焦控件。', 'Focus the control via a template ref.')];
-
-function modelProps(type: string, initial: string | Label) {
-    return [
-        entry('modelValue', type, '通过 v-model 绑定当前值。', 'Bind the current value with v-model.', initial),
-        entry(
-            'defaultValue',
-            type,
-            '仅未传 modelValue 时用作初始值。',
-            'Initial value when modelValue is omitted.',
-            initial,
-        ),
-        DISABLED,
-        entry('readonly', 'boolean', '允许聚焦，但不能修改值。', 'Keep focus available but prevent edits.', 'false'),
-        type === 'boolean'
-            ? entry(
-                  'clearable',
-                  'boolean',
-                  '继承自通用参数，布尔控件不提供清空按钮。',
-                  'Inherited prop; boolean controls have no clear button.',
-                  'false',
-              )
-            : entry('clearable', 'boolean', '允许通过按钮清空当前值。', 'Offer a button to clear the value.', 'false'),
-        SIZE,
-    ];
-}
-
-function modelEvents(type: string) {
-    return [
-        entry(
-            'update:modelValue',
-            `value: ${type}`,
-            '用户提交不同的值时更新绑定。',
-            'Update the binding when the user commits a different value.',
-        ),
-        entry(
-            'change',
-            `value: ${type}`,
-            '提交后触发，不响应外部赋值。',
-            'Fires after a user change, not on external updates.',
-        ),
-        entry('focus', 'event: FocusEvent', '控件获得焦点。', 'The control gained focus.'),
-        entry('blur', 'event: FocusEvent', '控件失去焦点。', 'The control lost focus.'),
-    ];
-}
-
-const SELECTION = 'OptionKey | OptionKey[] | null';
-const EMPTY_SELECTION = text('单选 null，多选 []', 'Single: null, multiple: []');
-const OPTION_PROPS = [
-    entry('options', 'readonly Option[]', '选项数据，用 value 作为键。', 'Options keyed by value.', REQUIRED),
-    entry('multiple', 'boolean', '允许同时选择多项。', 'Allow multiple selections.', 'false'),
-    entry(
-        'placeholder',
-        'string',
-        '未选择时的提示。',
-        'Hint when nothing is selected.',
-        text('请选择', 'Select an option'),
-    ),
-];
-const OPTION_TYPES = [
-    entry('OptionKey', 'string | number', '键值可以是数字 0。', 'Zero is a valid key.'),
-    entry(
-        'Option',
-        '{ value: OptionKey; label: string; labelEn?: string; disabled?: boolean; children?: readonly Option[]; leaf?: boolean }',
-        '英文环境优先展示 labelEn，缺省时回退到 label。',
-        'English uses labelEn when present and falls back to label.',
-    ),
-];
-const HIERARCHY_PROPS = [
-    ...OPTION_PROPS,
-    entry(
-        'loadChildren',
-        'LoadChildren',
-        '按需加载子节点。已知叶节点可标记 leaf: true。',
-        'Load children on demand. Mark known leaves with leaf: true.',
-    ),
-];
-const HIERARCHY_TYPES = [
-    ...OPTION_TYPES,
-    entry(
-        'LoadChildren',
-        '(option: Option, signal: AbortSignal) => Promise<readonly Option[]>',
-        '返回该节点的子选项，支持取消请求。',
-        'Return the child options and use the signal to handle cancellation.',
-    ),
-];
-const LOAD_ERROR = entry(
-    'load-error',
-    'error: unknown, option: Option, path: OptionKey[]',
-    '子节点加载失败，返回错误、节点及路径。',
-    'A child request failed for this node and path.',
+const SIZE = entry('size', "'small' | 'middle' | 'large'", '控件尺寸。', 'Control size.');
+const CLEAR = entry('allowClear', 'boolean', '显示清空按钮。', 'Show a clear button.', 'false');
+const PLACEHOLDER = entry('placeholder', 'string', '空值提示。', 'Hint when empty.');
+const READONLY = entry('readonly', 'boolean', '只读，仍可复制。', 'Allow copying but not editing.', 'false');
+const LIMIT = entry('maxlength', 'number', '最大字符数。', 'Maximum character count.');
+const COUNT = entry('showCount', 'boolean | object', '显示字数。', 'Show a character count.', 'false');
+const OPEN = entry('open', 'boolean', '用 v-model:open 控制显示。', 'Bind visibility with v-model:open.', 'false');
+const TITLE = entry('title', 'string | VNode', '标题。', 'Title.');
+const BODY = entry('default', '—', '正文。', 'Body content.');
+const FOOTER = entry('footer', '—', '自定义底部操作。', 'Customize footer actions.');
+const MASK = entry('maskClosable', 'boolean', '点击遮罩关闭。', 'Close on a mask click.', 'true');
+const LOADING = entry('loading', 'boolean', '显示加载状态。', 'Show a loading indicator.', 'false');
+const CHECKED = entry(
+    'checked',
+    'boolean',
+    '用 v-model:checked 绑定选中状态。',
+    'Bind selection with v-model:checked.',
+    'false',
 );
-const EMPTY_SLOT = entry('empty', '—', '无可用数据时的内容。', 'Content when no options are available.');
-const DIALOG_PROPS = [
-    entry('open', 'boolean', '通过 v-model:open 控制显示状态。', 'Bind visibility with v-model:open.', 'false'),
-    entry(
-        'defaultOpen',
-        'boolean',
-        '仅未传 open 时决定是否初始打开。',
-        'Initial visibility when open is omitted.',
-        'false',
-    ),
-    entry(
-        'closeLabel',
-        'string',
-        '关闭按钮的无障碍名称。',
-        'Accessible name for the close button.',
-        text('关闭对话框', 'Close dialog'),
-    ),
+const PRESS_ENTER = entry('pressEnter', 'event: KeyboardEvent', '按下回车。', 'Enter was pressed.');
+const TEXT_EVENTS = [
+    entry('change', 'event: Event', '从事件目标读取文本。', 'Read text from the event target.'),
+    PRESS_ENTER,
+    entry('blur', 'event: FocusEvent', '失去焦点。', 'Focus left the field.'),
 ];
-const UPDATE_OPEN = entry('update:open', 'open: boolean', '请求更新显示状态。', 'Requests a visibility change.');
+const FOCUS = [entry('focus / blur', '() => void', '聚焦或移出焦点。', 'Focus or blur the field.')];
+const SEARCH = entry('showSearch', 'boolean', '允许搜索选项。', 'Enable option search.');
+const NO_MATCH = entry('notFoundContent', '—', '无匹配项时显示。', 'Content when no options match.');
+const OPTIONS = entry('options', 'Option[]', '用 label 和 value 定义选项。', 'Define choices with label and value.');
+const SEARCH_EVENT = entry('search', 'value: string', '搜索词变化。', 'Search text changed.');
+const DROPDOWN = entry('dropdownVisibleChange', 'open: boolean', '下拉面板显隐变化。', 'Dropdown visibility changed.');
+const MODAL = {
+    component: 'Modal',
+    props: [
+        OPEN,
+        TITLE,
+        MASK,
+        entry('keyboard', 'boolean', '允许按 Esc 关闭。', 'Allow Escape to close.', 'true'),
+        entry('confirmLoading', 'boolean', '确定按钮显示加载状态。', 'Show a spinner on OK.', 'false'),
+        entry('okText / cancelText', 'string | VNode', '确定与取消按钮文字。', 'Labels for OK and Cancel.'),
+        entry('okButtonProps / cancelButtonProps', 'ButtonProps', '配置底部按钮。', 'Configure the footer buttons.'),
+        entry('footer', 'VNode | null', '传 null 隐藏默认按钮。', 'Pass null to hide the default buttons.'),
+    ],
+    events: [
+        entry('ok', 'event: MouseEvent', '点击确定。', 'OK was clicked.'),
+        entry('cancel', 'event: Event', '点击取消、关闭按钮、遮罩或按 Esc。', 'Cancel, close, mask click or Escape.'),
+    ],
+    slots: [BODY, entry('title', '—', '自定义标题。', 'Customize the title.'), FOOTER],
+};
+
+/** 给使用 v-model:value 的控件生成双语属性说明，类型由具体示例指定。 */
+function value(type: string) {
+    return entry('value', type, '用 v-model:value 绑定当前值。', 'Bind the current value with v-model:value.');
+}
 
 export const exampleApi: Readonly<Record<string, Example>> = {
+    ...feedbackApi,
+    ...navigationApi,
+    ...processApi,
+    ...queryApi,
+    ...treeApi,
     form: {
-        component: 'SysUiForm · SysUiFormItem',
+        component: 'PrismForm · PrismFormItem',
         usage: text(
             '传入完整初值或绑定 v-model。可以配置 fields，也可以在表单项插槽中绑定 control。',
             'Provide initial values or v-model. Configure fields or bind control inside a form item.',
@@ -204,8 +131,8 @@ export const exampleApi: Readonly<Record<string, Example>> = {
             entry(
                 'FormItem · loadOptions',
                 '(model, signal) => Promise<Option[]>',
-                '依赖变化时重新加载选项。',
-                'Reload choices when dependencies change.',
+                '依赖变化时重新加载选项；待确认期间只回显旧值，不允许选择。',
+                'Reload choices when dependencies change. Previous values are visible but cannot be changed until verified.',
             ),
         ],
         events: [
@@ -231,9 +158,9 @@ export const exampleApi: Readonly<Record<string, Example>> = {
             entry('actions', '{ submitting, submit, reset, cancel }', '表单操作区。', 'Form actions.'),
             entry(
                 'FormItem · default / custom',
-                '{ control, model, errors }',
-                '用 v-bind="control" 连接编辑器。自定义编辑器通过命名插槽替换。',
-                'Bind control to an editor. Use a named slot for custom editors.',
+                '{ control, checkedControl, model, errors }',
+                '普通控件用 v-bind="control" 绑定 value，Switch 和 Checkbox 用 v-bind="checkedControl" 绑定 checked。',
+                'Use v-bind="control" for value or v-bind="checkedControl" for checked on Switch and Checkbox.',
             ),
         ],
         methods: [
@@ -244,7 +171,12 @@ export const exampleApi: Readonly<Record<string, Example>> = {
                 'Check all or specific fields.',
             ),
             entry('setErrors / clearErrors', '(issues) / (paths?)', '映射保存错误或清除提示。', 'Set or clear errors.'),
-            entry('focus', '(path) => void', '定位字段。', 'Focus a field.'),
+            entry(
+                'focus',
+                '(path) => boolean',
+                '定位字段，返回是否成功聚焦。',
+                'Focus a field and report whether focus moved.',
+            ),
             entry('reset', '(next?: M) => void', '恢复或替换基线。', 'Restore or replace the baseline.'),
             entry(
                 'submit / cancel',
@@ -275,641 +207,466 @@ export const exampleApi: Readonly<Record<string, Example>> = {
         ],
     },
     drawer: {
-        component: 'SysUiDrawer',
+        component: 'Drawer',
         usage: text(
-            '用 v-model:open 控制抽屉。通过 beforeClose 保护草稿。',
-            'Bind v-model:open and guard drafts with beforeClose.',
+            '用 v-model:open 控制抽屉。需要确认关闭时改用 :open 和 @close。',
+            'Bind v-model:open, or use :open and @close to guard dismissal.',
         ),
         props: [
-            ...DIALOG_PROPS,
-            entry('title', 'string', '抽屉标题。', 'Drawer heading.', REQUIRED),
-            entry('placement', "'left' | 'right'", '展开方向。', 'Opening edge.', "'right'"),
-            entry('width', 'number | string', '像素值或 CSS 宽度。', 'Pixels or CSS width.', '420'),
-            entry('closeOnMask', 'boolean', '允许点击遮罩关闭。', 'Dismiss on backdrop click.', 'true'),
-            entry(
-                'beforeClose',
-                '(reason) => boolean | Promise<boolean>',
-                '返回 false 拒绝关闭。外部修改 open 跳过守卫。',
-                'Veto dismissal with false. External changes bypass the guard.',
-            ),
+            OPEN,
+            TITLE,
+            MASK,
+            entry('placement', "'top' | 'right' | 'bottom' | 'left'", '滑出方向。', 'Drawer placement.', "'right'"),
+            entry('width', 'number | string', '左右抽屉的宽度。', 'Width for left and right drawers.'),
         ],
         events: [
-            UPDATE_OPEN,
-            entry('open / closed', '—', '打开或完成关闭。', 'Opened or closed.'),
-            entry('close', 'DialogCloseReason', '关闭原因。', 'Dismissal reason.'),
-            entry('close-error', 'unknown', '关闭守卫失败。', 'Guard failed.'),
+            entry('close', 'event: Event', '请求关闭抽屉。', 'Dismissal was requested.'),
+            entry('afterOpenChange', 'open: boolean', '开关动画结束。', 'The transition finished.'),
         ],
-        slots: [
-            entry('default', '—', '正文。', 'Content.'),
-            entry('header', '—', '自定义标题。', 'Custom title.'),
-            entry('footer', '{ close }', '调用 close() 请求关闭。', 'Call close() to request dismissal.'),
-        ],
+        slots: [BODY, FOOTER, entry('extra', '—', '标题旁的操作。', 'Actions beside the title.')],
     },
     message: {
-        component: 'SysUiMessage',
+        component: 'Alert · message',
         usage: text(
-            '在操作旁展示反馈。设置 duration 为 0 时由用户或页面主动关闭。',
-            'Show inline feedback. Use zero duration for manual dismissal.',
+            '用 Alert 显示行内反馈。调用 message.success({ content, key }) 显示短暂提示，相同 key 会更新已有提示。',
+            'Use Alert for inline feedback. Call message.success({ content, key }) for a toast and reuse the key to update it.',
         ),
         props: [
-            entry('open / defaultOpen', 'boolean', '当前或初始显示状态。', 'Current or initial visibility.', 'true'),
-            entry(
-                'tone',
-                "'info' | 'success' | 'error'",
-                '错误消息使用 alert 角色。',
-                'Errors use the alert role.',
-                "'info'",
-            ),
-            entry('duration', 'number', '自动关闭毫秒数。', 'Milliseconds before dismissal.', '3000'),
-            entry('closable', 'boolean', '显示关闭按钮。', 'Show a close button.', 'true'),
+            entry('message', 'string | VNode', '提示文字。', 'Alert text.'),
+            entry('description', 'string | VNode', '详细说明。', 'Additional details.'),
+            entry('type', "'success' | 'info' | 'warning' | 'error'", '提示类型。', 'Alert type.', "'info'"),
+            entry('showIcon', 'boolean', '显示类型图标。', 'Show the status icon.', 'false'),
+            entry('closable', 'boolean', '显示关闭按钮。', 'Show the close button.', 'false'),
         ],
-        events: [UPDATE_OPEN, entry('close', "'button' | 'timeout' | 'deactivate'", '关闭来源。', 'Dismissal reason.')],
-        slots: [entry('default', '—', '消息和操作。', 'Message and actions.')],
+        events: [entry('close', 'event: MouseEvent', '点击关闭按钮。', 'The close button was clicked.')],
+        slots: [entry('message / description', '—', '自定义提示或详情。', 'Customize the alert or its details.')],
     },
     'radio-group': {
-        component: 'SysUiRadioGroup · SysUiRadio',
+        component: 'RadioGroup',
         usage: text(
-            '在组上绑定 v-model，每个选项使用唯一的 value。',
-            'Bind v-model to the group and give each radio a distinct value.',
+            '通过 options 或 Radio 子组件提供互斥选项。',
+            'Supply mutually exclusive choices via options or Radio children.',
         ),
-        props: [
-            ...modelProps('OptionKey | null', 'null').filter((row) => row.name !== 'clearable'),
-            entry('vertical', 'boolean', '纵向排列。', 'Stack vertically.', 'false'),
-            entry('Radio · value', 'string | number', '选项键。', 'Option key.', REQUIRED),
-            entry('Radio · disabled', 'boolean', '禁用单个选项。', 'Disable one option.', 'false'),
-        ],
-        events: modelEvents('OptionKey | null'),
-        slots: [
+        props: [value('string | number | boolean'), OPTIONS, DISABLED, SIZE],
+        events: [
             entry(
-                'default',
-                '—',
-                '组内放入 SysUiRadio，选项内放入标签。',
-                'Place radios in the group and labels in the radios.',
+                'change',
+                'event: RadioChangeEvent',
+                '从 event.target.value 读取选项值。',
+                'Read the choice from event.target.value.',
             ),
         ],
-        methods: FOCUS_METHOD,
+        slots: [entry('default', '—', '放置 Radio 或 RadioButton。', 'Add Radio or RadioButton children.')],
     },
     textarea: {
-        component: 'SysUiTextarea',
+        component: 'Textarea',
         usage: text(
-            '输入多行文本，回车换行。计数与浏览器长度限制保持一致。',
-            'Enter inserts a line break. The counter follows the browser length limit.',
+            '用 v-model:value 编辑多行文本，按需配置行数或自动高度。',
+            'Bind multiline text with v-model:value and set rows or autoSize.',
         ),
         props: [
-            ...modelProps('string', "''"),
+            value('string'),
             PLACEHOLDER,
-            entry('rows', 'number', '初始行数。', 'Initial rows.', '4'),
-            entry('maxLength', 'number', '最大长度。', 'Maximum length.'),
-            entry('showCount', 'boolean', '显示已输入长度。', 'Show character count.', 'false'),
-        ],
-        events: [
-            ...modelEvents('string'),
-            entry('input', 'string', '输入法确认后更新。', 'Update after composition ends.'),
+            DISABLED,
+            READONLY,
             CLEAR,
-        ],
-        slots: [],
-        methods: FOCUS_METHOD,
-    },
-    button: {
-        component: 'SysUiButton',
-        usage: text(
-            '用 variant 区分主次操作，native-type 指定表单提交或重置。异步操作期间绑定 loading，避免重复提交。',
-            'Set variant for emphasis and native-type for submit or reset actions. Bind loading while requests run to prevent duplicate clicks.',
-        ),
-        props: [
+            LIMIT,
+            COUNT,
+            entry('rows', 'number', '可见行数。', 'Visible rows.'),
             entry(
-                'variant',
-                "'primary' | 'default' | 'danger' | 'text'",
-                '按钮样式。',
-                'Button appearance.',
-                "'default'",
-            ),
-            entry(
-                'nativeType',
-                "'button' | 'submit' | 'reset'",
-                '原生按钮的 type，用于表单操作。',
-                'Native button type for form actions.',
-                "'button'",
-            ),
-            entry(
-                'loading',
-                'boolean',
-                '显示加载指示器并禁用按钮。',
-                'Replace the icon with a spinner and disable the button.',
+                'autoSize',
+                'boolean | { minRows?, maxRows? }',
+                '随内容调整高度。',
+                'Resize to fit content.',
                 'false',
             ),
-            DISABLED,
-            SIZE,
         ],
-        events: [entry('click', 'event: MouseEvent', '按钮被激活时触发。', 'The button was activated.')],
-        slots: [
-            entry('default', '—', '按钮内容。', 'Button content.'),
-            entry('icon', '—', '文字前的图标。', 'Leading icon.'),
+        events: TEXT_EVENTS,
+        slots: [],
+        methods: FOCUS,
+    },
+    button: {
+        component: 'Button',
+        usage: text(
+            'type 控制外观，html-type 指定原生表单行为。',
+            'Use type for appearance and html-type for native form behavior.',
+        ),
+        props: [
+            entry(
+                'type',
+                "'primary' | 'default' | 'dashed' | 'link' | 'text'",
+                '按钮样式。',
+                'Button style.',
+                "'default'",
+            ),
+            entry('htmlType', "'button' | 'submit' | 'reset'", '原生按钮类型。', 'Native button type.', "'button'"),
+            SIZE,
+            DISABLED,
+            entry(
+                'loading',
+                'boolean | { delay: number }',
+                '加载时阻止重复点击。',
+                'Prevent repeated clicks while loading.',
+                'false',
+            ),
+            entry('danger', 'boolean', '标记危险操作。', 'Highlight a destructive action.', 'false'),
+        ],
+        events: [entry('click', 'event: MouseEvent', '点击按钮。', 'Button clicked.')],
+        slots: [entry('default / icon', '—', '按钮内容和图标。', 'Button label and icon.')],
+    },
+    'copy-text': {
+        component: 'useTextCopy',
+        usage: text(
+            '在 setup 中调用 useTextCopy()，从用户点击事件调用 copy。用 status 显示结果，待复制的内容变化时调用 reset()。',
+            'Call useTextCopy() in setup and invoke copy from a user action. Show feedback with status and call reset() when the text changes.',
+        ),
+        props: [
+            entry(
+                'source',
+                'string | (() => Promise<string>)',
+                'copy 的第一个参数。可传入文本，或在点击时异步读取文本。',
+                'First argument to copy. Pass text or a function that loads it on demand.',
+                REQUIRED,
+            ),
+            entry(
+                'onManual',
+                '(text: string) => void',
+                'copy 的可选回调。剪贴板写入失败时接收原文，方便展示或选中。',
+                'Optional callback to copy. If the clipboard write fails, display or select the supplied text.',
+            ),
+        ],
+        events: [],
+        slots: [],
+        methods: [
+            entry(
+                'copy',
+                '(source, onManual?) => Promise<void>',
+                '每次调用清除上次提示。仅最新操作更新状态，成功提示保留两秒。',
+                'Clear previous feedback. Only the latest operation updates status. Success lasts two seconds.',
+            ),
+            entry(
+                'reset',
+                '() => void',
+                '恢复空闲并忽略旧结果，无法撤回已发起的剪贴板写入。页面停用或卸载时自动执行。',
+                'Return to idle and ignore previous results. Writes already in progress cannot be undone. Runs on deactivation or unmount.',
+            ),
+        ],
+        types: [
+            entry(
+                'status',
+                'Readonly<Ref<TextCopyStatus>>',
+                '当前复制状态。每次调用 useTextCopy() 都会创建一份独立状态。',
+                'Current copy status. Each call to useTextCopy() creates an independent state.',
+            ),
+            entry(
+                'TextCopyStatus',
+                "'idle' | 'pending' | 'copied' | 'manual' | 'failed'",
+                '空闲、处理中、已复制、需手动复制或取值失败。取值失败时不会写入剪贴板。',
+                'Idle, working, copied, manual copy required or source unavailable. A failed lookup skips the clipboard write.',
+            ),
         ],
     },
     input: {
-        component: 'SysUiInput',
+        component: 'Input',
         usage: text(
-            '用 v-model 记录输入，监听 enter 提交搜索、blur 触发校验。可切换密码可见性，或在解除只读后调用 focus。',
-            'Bind text with v-model. Handle enter to search or blur to validate. Toggle password visibility or call focus after unlocking the field.',
+            '用 v-model:value 同步文本。监听 @press-enter 提交搜索时，先排除输入法选词事件（isComposing）。',
+            'Bind text with v-model:value. Ignore IME composition (isComposing) before submitting a search in @press-enter.',
         ),
         props: [
-            ...modelProps('string', "''"),
-            entry('type', "'text' | 'password' | 'search'", '原生输入框类型。', 'Native input type.', "'text'"),
+            value('string'),
             PLACEHOLDER,
-            entry('maxLength', 'number', '允许输入的最大长度。', 'Maximum text length.'),
-        ],
-        events: [
-            ...modelEvents('string'),
-            entry(
-                'input',
-                'text: string',
-                '输入值改变时触发，输入法组词结束后再提交。',
-                'Reports edited text after any input method composition ends.',
-            ),
-            entry(
-                'enter',
-                'event: KeyboardEvent',
-                '未在组词时按下 Enter。',
-                'Enter was pressed outside text composition.',
-            ),
+            SIZE,
+            DISABLED,
+            READONLY,
             CLEAR,
+            LIMIT,
+            COUNT,
+            entry('type', 'string', '原生输入类型。', 'Native input type.', "'text'"),
+            entry('status', "'error' | 'warning'", '校验状态。', 'Validation status.'),
         ],
-        slots: AFFIX_SLOTS,
-        methods: FOCUS_METHOD,
+        events: TEXT_EVENTS,
+        slots: [entry('prefix / suffix', '—', '输入框前后缀。', 'Input prefix and suffix.')],
+        methods: FOCUS,
     },
     'number-input': {
-        component: 'SysUiNumberInput',
+        component: 'InputNumber',
         usage: text(
-            '用 min、max 和 step 约束工时、折扣或数量。按 Enter 或移出焦点提交，↑ ↓ 步进，Esc 撤销草稿；用已提交值计算总价。',
-            'Set min, max and step for hours, discounts or quantities. Commit with Enter or blur, step with ↑ ↓, cancel with Esc and calculate totals from committed values.',
+            '用 min、max 限定范围，step 控制每次增减的数值。',
+            'Set bounds with min and max and adjust increments with step.',
         ),
         props: [
-            ...modelProps('number | null', 'null'),
-            PLACEHOLDER,
-            entry('min', 'number', '允许的最小值，包含边界。', 'Inclusive lower bound.'),
-            entry('max', 'number', '允许的最大值，包含边界。', 'Inclusive upper bound.'),
-            entry('step', 'number', '方向键增减的正数步长。', 'Positive increment for arrow keys.', '1'),
-            entry(
-                'precision',
-                'number',
-                '提交时保留的小数位数，限制在 0–100。',
-                'Round committed values to this many decimal places, clamped to 0–100.',
-            ),
+            value('number | string | null'),
+            SIZE,
+            DISABLED,
+            READONLY,
+            entry('min / max', 'number', '最小值和最大值。', 'Lower and upper bounds.'),
+            entry('step', 'number | string', '增减步长。', 'Step size.', '1'),
+            entry('precision', 'number', '小数位数。', 'Decimal places.'),
+            entry('stringMode', 'boolean', '以字符串返回高精度数值。', 'Return precise values as strings.', 'false'),
         ],
         events: [
-            ...modelEvents('number | null'),
             entry(
-                'invalid',
-                'text: string',
-                '文本非法或越界时保留草稿，模型不变。',
-                'Invalid or out-of-range text stays in the field without changing the model.',
+                'change',
+                'value: number | string | null',
+                '数值变化，清空时为 null。',
+                'Value changed; null when cleared.',
             ),
-            CLEAR,
+            PRESS_ENTER,
         ],
-        slots: AFFIX_SLOTS,
-        methods: FOCUS_METHOD,
+        slots: [entry('prefix', '—', '输入前缀。', 'Input prefix.')],
+        methods: FOCUS,
     },
     select: {
-        component: 'SysUiSelect',
+        component: 'Select',
         usage: text(
-            '传入 options，单选和多选默认可输入中英文名称或键值搜索。数值 0 与未选择的 null 不同。可自定义选项和空结果，异步刷新时用 loading 暂停选择。',
-            'Search Chinese or English labels and keys by default in single or multiple mode. Zero is distinct from null. Customize options and empty results, and use loading while refreshing data.',
+            '用 options 填充列表。按标签搜索时设置 option-filter-prop="label"。切换来源时清空旧选项，在 notFoundContent 插槽中根据 loading 区分查询中和无匹配。',
+            'Supply options and set option-filter-prop="label" to search by label. Clear stale options when the source changes. Use loading in the notFoundContent slot to distinguish a pending query from no matches.',
         ),
         props: [
-            ...modelProps(SELECTION, EMPTY_SELECTION),
-            ...OPTION_PROPS,
-            entry(
-                'searchable',
-                'boolean',
-                '单选、多选默认支持按中文名、英文名或键值模糊搜索，不区分大小写。清空关键词不会取消选择。',
-                'Search Chinese and English labels or keys, case-insensitively. Clearing search keeps your selection.',
-                'true',
-            ),
-            entry(
-                'loading',
-                'boolean',
-                '显示加载状态，暂停选择。',
-                'Show a loading state and prevent selection.',
-                'false',
-            ),
+            value('string | number | (string | number)[]'),
+            OPTIONS,
+            SEARCH,
+            CLEAR,
+            DISABLED,
+            LOADING,
+            PLACEHOLDER,
+            entry('mode', "'multiple' | 'tags'", '多选或自由输入标签。', 'Select multiple options or enter tags.'),
+            entry('optionFilterProp', 'string', '搜索匹配的选项字段。', 'Option field used for filtering.', "'value'"),
         ],
         events: [
-            ...modelEvents(SELECTION),
-            entry('search', 'text: string', '用户修改搜索词。', 'The user edited the search query.'),
-            OPEN_CHANGE,
-            CLEAR,
+            entry('change', 'value, option', '选中值与对应选项。', 'Selected values and options.'),
+            SEARCH_EVENT,
+            entry(
+                'inputKeyDown',
+                'event: KeyboardEvent',
+                '输入法组词时阻止按键冒泡，避免误选或关闭下拉。',
+                'Stop key events from bubbling during IME composition to avoid selecting or closing the list.',
+            ),
+            DROPDOWN,
         ],
-        slots: [
-            entry('option', '{ option, label, selected }', '自定义选项内容。', 'Customize an option.'),
-            entry('empty', '—', '没有匹配项时的内容。', 'Content when no options match.'),
-        ],
-        methods: FOCUS_METHOD,
-        types: OPTION_TYPES,
+        slots: [entry('option', 'option', '自定义选项内容。', 'Render an option.'), NO_MATCH],
+        methods: FOCUS,
     },
     'date-picker': {
-        component: 'SysUiDatePicker',
+        component: 'DatePicker · RangePicker',
         usage: text(
-            '用 range 选择起止日，或联动两个日期框限制可选范围。可标记截止日、预设报表周期，用方向键移动日期、Page Up / Down 切月。',
-            'Use range for intervals or link two pickers to constrain dates. Mark deadlines, preset reporting periods and navigate with arrows and Page Up / Down.',
+            '单日用 DatePicker，区间用 RangePicker。默认绑定 Dayjs，指定 value-format 可绑定字符串。',
+            'Use DatePicker for a date or RangePicker for a range. Set value-format to bind strings instead of Dayjs values.',
         ),
         props: [
-            ...modelProps('DateValue', 'null'),
-            entry(
-                'range',
-                'boolean',
-                '开启区间选择，选完第二个日期才提交。',
-                'In range mode, commit only after the second date.',
-                'false',
-            ),
-            entry('min', 'string', '可选的最早日期。', 'Earliest allowed date.', '0001-01-01'),
-            entry('max', 'string', '可选的最晚日期。', 'Latest allowed date.', '9999-12-31'),
-            entry(
-                'placeholder',
-                'string',
-                '未选择日期时的提示。',
-                'Hint when no date is selected.',
-                text('选择日期 / 选择日期范围', 'Select date / Select date range'),
-            ),
+            value('Dayjs | string | [Dayjs, Dayjs] | [string, string] | null'),
+            DISABLED,
+            SIZE,
+            entry('allowClear', 'boolean', '允许清空日期。', 'Allow clearing dates.', 'true'),
+            entry('format', 'string | string[] | Function', '输入与显示格式。', 'Input and display format.'),
+            entry('valueFormat', 'string', '绑定值格式。', 'Bound value format.'),
+            entry('disabledDate', '(date: Dayjs) => boolean', '返回 true 禁用该日。', 'Return true to disable a date.'),
         ],
-        events: [...modelEvents('DateValue'), OPEN_CHANGE, CLEAR],
+        events: [
+            entry('change', 'date, dateString', '日期或区间变化。', 'Date or range changed.'),
+            entry('openChange', 'open: boolean', '日历显隐变化。', 'Calendar visibility changed.'),
+        ],
         slots: [
-            entry(
-                'day',
-                '{ date, day, today, outside, disabled, selected, inRange }',
-                '自定义日期单元格。',
-                'Render a calendar cell.',
-            ),
-            entry(
-                'footer',
-                '{ start, today, select, close }',
-                '可调用 select(date) 选择日期或 close() 关闭面板。',
-                'Call select(date) to pick a day or close() to dismiss the calendar.',
-            ),
-        ],
-        methods: FOCUS_METHOD,
-        types: [
-            entry(
-                'DateValue',
-                'string | [string, string] | null',
-                '使用 YYYY-MM-DD 格式的日期或日期对，清空后为 null。',
-                'A YYYY-MM-DD date or pair of dates, or null when cleared.',
-            ),
+            entry('dateRender', '{ current, today }', '自定义日期单元格。', 'Render a date cell.'),
+            entry('renderExtraFooter', '—', '日历底部内容。', 'Extra calendar footer.'),
         ],
     },
     'tree-select': {
-        component: 'SysUiTreeSelect',
+        component: 'TreeSelect',
         usage: text(
-            '每个节点使用唯一键。多选用 checkStrictly 切换独立选择或联动已加载的子节点。目录可限制写入权限，子节点可按需加载并在失败后重试。',
-            'Give each node a unique key. Use checkStrictly for independent or linked selection of loaded nodes. Restrict writable folders or load children on demand with retries.',
+            '传入 tree-data，用 tree-checkable 开启勾选。父子独立时，值包含标签。',
+            'Provide tree-data and enable tree-checkable. Independent checking returns labeled values.',
         ),
         props: [
-            ...modelProps('TreeSelectValue', EMPTY_SELECTION),
-            ...HIERARCHY_PROPS,
+            value('string | number | (string | number)[] | LabeledValue[]'),
+            DISABLED,
+            CLEAR,
+            SEARCH,
             entry(
-                'checkStrictly',
-                'boolean',
-                '父子独立选择。多选时设为 false 可联动已加载且可用的节点。',
-                'Select independently. Set to false in multiple mode to link enabled, loaded nodes.',
-                'true',
+                'treeData',
+                'TreeNode[]',
+                '节点包含 title、value 和可选 children。',
+                'Nodes have title, value and optional children.',
             ),
+            entry('treeCheckable', 'boolean', '显示复选框。', 'Show checkboxes.', 'false'),
+            entry(
+                'treeCheckStrictly',
+                'boolean',
+                '父子独立，启用 labelInValue。',
+                'Check independently and enable labelInValue.',
+                'false',
+            ),
+            entry('loadData', '(node) => Promise<void>', '异步加载子节点。', 'Load children asynchronously.'),
         ],
         events: [
-            ...modelEvents('TreeSelectValue'),
-            OPEN_CHANGE,
-            entry(
-                'expand',
-                'option: Option, expanded: boolean, path: OptionKey[]',
-                '用户展开或收起节点。',
-                'The user expanded or collapsed a node.',
-            ),
-            LOAD_ERROR,
-            CLEAR,
+            entry('change', 'value, label, extra', '选择变化。', 'Selection changed.'),
+            entry('treeExpand', 'expandedKeys', '展开的节点键。', 'Expanded node keys.'),
+            DROPDOWN,
         ],
-        slots: [
-            entry(
-                'node',
-                '{ option, node, path, expanded, selected, indeterminate, loading, label }',
-                '自定义节点内容。',
-                'Customize a tree node.',
-            ),
-            EMPTY_SLOT,
-        ],
-        methods: FOCUS_METHOD,
-        types: [
-            entry(
-                'TreeSelectValue',
-                SELECTION,
-                '单选绑定键，多选绑定键数组。',
-                'A single key or an array of keys in multiple mode.',
-            ),
-            ...HIERARCHY_TYPES,
-        ],
+        slots: [entry('title', 'node', '自定义节点标题。', 'Render a node title.'), NO_MATCH],
     },
     cascader: {
-        component: 'SysUiCascader',
+        component: 'Cascader',
         usage: text(
-            '用 children 定义层级或按需加载。浏览父级不代表选中，选择叶节点才提交完整路径；多选可跨父级，同一层可禁用无库存的规格。',
-            'Supply children or load them on demand. Browsing parents does not commit a path. Select leaves across branches in multiple mode and disable unavailable variants.',
+            '用嵌套 options 定义层级。单选绑定完整路径，多选绑定路径数组。',
+            'Nest options to define levels. Bind one path or an array of paths in multiple mode.',
         ),
-        props: [...modelProps('CascaderValue', '[]'), ...HIERARCHY_PROPS],
+        props: [
+            value('(string | number)[] | (string | number)[][]'),
+            OPTIONS,
+            DISABLED,
+            entry('multiple', 'boolean', '允许多选。', 'Allow multiple paths.', 'false'),
+            entry('changeOnSelect', 'boolean', '选择中间层也更新值。', 'Update on intermediate selections.', 'false'),
+            entry('loadData', '(selectedOptions) => void', '展开时加载子选项。', 'Load child options on expansion.'),
+        ],
         events: [
-            ...modelEvents('CascaderValue'),
-            OPEN_CHANGE,
-            entry(
-                'path-change',
-                'path: OptionKey[]',
-                '导航路径变化，尚未选到叶节点时也会触发。',
-                'Reports path navigation even before a leaf is selected.',
-            ),
-            LOAD_ERROR,
-            CLEAR,
+            entry('change', 'value, selectedOptions', '返回路径与选项。', 'Return paths and selected options.'),
+            DROPDOWN,
         ],
         slots: [
             entry(
-                'option',
-                '{ option, path, selected, expanded, loading, label }',
-                '自定义各列中的选项。',
-                'Customize an option in a column.',
+                'displayRender',
+                '{ labels, selectedOptions }',
+                '自定义单选路径文本。',
+                'Render the single selected path.',
             ),
-            EMPTY_SLOT,
-        ],
-        methods: FOCUS_METHOD,
-        types: [
-            entry(
-                'CascaderValue',
-                'OptionKey[] | OptionKey[][]',
-                '单选为一条完整路径，多选为路径数组。',
-                'One complete path or an array of paths in multiple mode.',
-            ),
-            ...HIERARCHY_TYPES,
+            NO_MATCH,
         ],
     },
     checkbox: {
-        component: 'SysUiCheckbox',
+        component: 'Checkbox',
         usage: text(
-            '用可写计算属性绑定全选状态，indeterminate 显示半选。可据勾选值控制提交按钮，或在达到报名上限后禁用未选项。',
-            'Bind Select all to a writable computed value and show mixed selection with indeterminate. Gate submission or disable unchecked options when the limit is reached.',
+            '用 v-model:checked 绑定布尔值。全选框的半选状态由已选数量计算。',
+            'Bind a boolean with v-model:checked. Derive the mixed state from the selection count.',
         ),
-        props: [
-            ...modelProps('boolean', 'false'),
+        props: [CHECKED, DISABLED, entry('indeterminate', 'boolean', '显示半选状态。', 'Show a mixed state.', 'false')],
+        events: [
             entry(
-                'indeterminate',
-                'boolean',
-                '显示半选状态，不改变绑定的布尔值。',
-                'Show a mixed state without changing the boolean value.',
-                'false',
+                'change',
+                'event: CheckboxChangeEvent',
+                '从 event.target.checked 读取状态。',
+                'Read event.target.checked.',
             ),
         ],
-        events: modelEvents('boolean'),
         slots: [entry('default', '—', '复选框标签。', 'Checkbox label.')],
-        methods: FOCUS_METHOD,
     },
     switch: {
-        component: 'SysUiSwitch',
+        component: 'Switch',
         usage: text(
-            '用 v-model 绑定布尔值，checked 和 unchecked 插槽标注状态。远程保存成功后再回写，暂时禁用关联开关时保留原偏好。',
-            'Bind a boolean with v-model and label states with checked and unchecked. Commit after saving and preserve dependent preferences while disabled.',
+            '用 v-model:checked 即时切换。需要先保存时，用 :checked 和 @change 手动更新。',
+            'Bind v-model:checked for immediate changes, or use :checked and @change to save before updating.',
         ),
         props: [
-            ...modelProps('boolean', 'false'),
-            entry('loading', 'boolean', '显示加载指示器，暂停切换。', 'Show a spinner and prevent toggling.', 'false'),
+            entry('checked', 'boolean | string | number', '当前开关值。', 'Current switch value.', 'false'),
+            entry(
+                'checkedValue / unCheckedValue',
+                'boolean | string | number',
+                '开启和关闭对应的值。',
+                'Values for on and off.',
+                'true / false',
+            ),
+            DISABLED,
+            LOADING,
+            entry('size', "'default' | 'small'", '开关尺寸。', 'Switch size.', "'default'"),
         ],
-        events: modelEvents('boolean'),
+        events: [entry('change', 'checked, event', '切换后的值及原始事件。', 'New value and original event.')],
         slots: [
-            entry('default', '—', '开关标签。', 'Switch label.'),
-            entry('checked', '—', '打开时的图标。', 'Icon in the on state.'),
-            entry('unchecked', '—', '关闭时的图标。', 'Icon in the off state.'),
+            entry('checkedChildren / unCheckedChildren', '—', '开启和关闭时的内容。', 'Content for on and off states.'),
         ],
-        methods: FOCUS_METHOD,
     },
     tag: {
-        component: 'SysUiTag',
+        component: 'Tag',
         usage: text(
-            '用 tone 和文字区分类别或审核状态。开启 closable 后监听 close 更新列表，输入关键词时可先去重再加入标签。',
-            'Use tone and text to identify categories or approval stages. Handle close to update a closable list and deduplicate new keywords before adding them.',
+            '用 color 区分状态。关闭标签时同步移除列表中的对应项。',
+            'Use color for status and remove the corresponding list item on close.',
         ),
         props: [
-            entry(
-                'tone',
-                "'neutral' | 'primary' | 'success' | 'warning' | 'danger'",
-                '标签色调。',
-                'Semantic color.',
-                "'neutral'",
-            ),
-            SIZE,
+            entry('color', 'string', '预设色或自定义颜色。', 'Preset or custom color.'),
             entry('closable', 'boolean', '显示关闭按钮。', 'Show the close button.', 'false'),
         ],
         events: [
             entry(
                 'close',
-                '—',
-                '请求关闭，是否移除由父组件决定。',
-                'Requests removal; the parent decides whether to remove the tag.',
+                'event: MouseEvent',
+                '调用 preventDefault() 阻止关闭。',
+                'Call preventDefault() to keep the tag open.',
             ),
         ],
-        slots: [
-            entry('default', '—', '标签内容。', 'Tag content.'),
-            entry('icon', '—', '文字前的图标。', 'Leading icon.'),
-        ],
+        slots: [entry('default / icon', '—', '标签文字和图标。', 'Tag content and icon.')],
     },
     dialog: {
-        component: 'SysUiDialog',
+        ...MODAL,
         usage: text(
-            '用 v-model:open 控制显示，打开时初始化草稿，beforeClose 保护未保存的内容。可定制底部按钮、分步操作或嵌套帮助弹窗。',
-            'Control visibility with v-model:open, initialize drafts on open and guard changes with beforeClose. Customize the footer, build a wizard or nest a help dialog.',
+            '用 v-model:open 控制 Modal。需要拦截取消操作时用 :open 和 @cancel。',
+            'Bind Modal with v-model:open or use :open and @cancel to guard dismissal.',
         ),
-        props: [
-            ...DIALOG_PROPS,
-            entry('title', 'string', '对话框标题。', 'Dialog title.', REQUIRED),
-            entry(
-                'width',
-                'number | string',
-                '数字按像素计算，也可以传 CSS 宽度。',
-                'Width in pixels or a CSS width.',
-                '480',
-            ),
-            entry('closeOnMask', 'boolean', '允许点击遮罩关闭。', 'Allow backdrop clicks to dismiss.', 'true'),
-            entry(
-                'beforeClose',
-                '(reason: DialogCloseReason) => boolean | Promise<boolean>',
-                '返回 false 阻止内部关闭请求。外部直接修改 open 不经过该回调。',
-                'Return false to veto dismissal. External open changes bypass this guard.',
-            ),
-        ],
-        events: [
-            UPDATE_OPEN,
-            entry('open', '—', '对话框已打开。', 'The dialog opened.'),
-            entry(
-                'close',
-                'reason: DialogCloseReason',
-                '对话框关闭并报告原因。',
-                'The dialog closed for the given reason.',
-            ),
-            entry('closed', '—', '在 close 之后触发。', 'Fires after close.'),
-            entry(
-                'close-error',
-                'error: unknown',
-                'beforeClose 抛错或拒绝时触发。',
-                'The beforeClose guard threw or rejected.',
-            ),
-        ],
-        slots: [
-            entry('header', '—', '替换标题内容。', 'Override the title.'),
-            entry('default', '—', '对话框正文。', 'Dialog body.'),
-            entry(
-                'footer',
-                '{ close }',
-                '底部操作区，调用 close() 发起关闭请求。',
-                'Footer actions. Call close() to request dismissal.',
-            ),
-        ],
-        types: [
-            entry(
-                'DialogCloseReason',
-                "'escape' | 'mask' | 'button' | 'external'",
-                '分别表示 Esc、遮罩、关闭按钮或底部 close()、外部更新。',
-                'Esc, backdrop, close button or footer close(), or an external update.',
-            ),
-        ],
     },
     'confirm-dialog': {
-        component: 'SysUiConfirmDialog',
+        ...MODAL,
         usage: text(
-            '用 v-model:open 发起确认，展示受影响的数据或要求输入名称核对。异步操作传给 confirmAction，处理取消信号与失败重试，成功后才更新列表。',
-            'Open with v-model:open. Show affected data or ask for a name. Pass async work to confirmAction, handle cancellation and retries, and update the list only on success.',
+            '用 Modal 的 @ok 处理确认，提交期间设置 confirm-loading，成功后再关闭。',
+            'Handle confirmation with Modal’s @ok. Set confirm-loading while saving and close only on success.',
         ),
-        props: [
-            ...DIALOG_PROPS,
-            entry('title', 'string', '确认窗口标题。', 'Confirmation title.', text('确认操作', 'Confirm action')),
-            entry('message', 'string', '需要确认的操作说明。', 'Explanation of the action.'),
-            entry('confirmText', 'string', '确认按钮文字。', 'Confirmation label.', text('确认', 'Confirm')),
-            entry('cancelText', 'string', '取消按钮文字。', 'Cancellation label.', text('取消', 'Cancel')),
-            entry(
-                'confirmAction',
-                '(signal: AbortSignal) => void | Promise<void>',
-                '执行时禁止重复提交。外部关闭、停用或卸载时发送取消信号。',
-                'Prevent duplicate submissions while running. The signal aborts on external close, deactivation or unmount.',
-            ),
-        ],
-        events: [
-            UPDATE_OPEN,
-            entry('confirm', '—', '确认操作成功，随后请求关闭。', 'Confirmation succeeded; a close request follows.'),
-            entry('cancel', '—', '用户取消操作或主动关闭窗口。', 'The user canceled or dismissed the dialog.'),
-            entry(
-                'confirm-error',
-                'error: unknown',
-                '操作失败，窗口保持打开并显示错误。',
-                'The action failed. The dialog stays open with an error.',
-            ),
-        ],
-        slots: [
-            entry('default', '—', '替换 message 内容。', 'Override the message.'),
-            entry('icon', '—', '提示图标。', 'Message icon.'),
-        ],
     },
     pagination: {
-        component: 'SysUiPagination',
+        component: 'Pagination',
         usage: text(
-            '传入 total，绑定页码与每页条数。切换容量回到首页，筛选后自动纠正越界页码。远程查询可从 change 一次读取两个参数。',
-            'Supply total and bind page and page size. Resizing returns to page one and filtering corrects invalid pages. Read both values from change for remote queries.',
+            '用 v-model:current 和 v-model:pageSize 分别绑定页码与每页条数。',
+            'Bind the page and page size with v-model:current and v-model:pageSize.',
         ),
         props: [
-            entry('total', 'number', '记录总数。', 'Total number of items.', REQUIRED),
-            entry('page', 'number', '当前页码，从 1 开始。', 'Current page, starting at 1.', '1'),
-            entry('pageSize', 'number', '每页条数。', 'Items per page.', '20'),
-            entry('defaultPage', 'number', '未传 page 时的初始页码。', 'Initial page when page is omitted.', '1'),
-            entry(
-                'defaultPageSize',
-                'number',
-                '未传 pageSize 时的初始条数。',
-                'Initial size when pageSize is omitted.',
-                '20',
-            ),
-            entry(
-                'pageSizes',
-                'readonly number[]',
-                '可选条数，传空数组隐藏选择器。',
-                'Page size choices. Pass an empty array to hide the selector.',
-                '[10, 20, 50, 100]',
-            ),
+            entry('current', 'number', '当前页，从 1 开始。', 'Current page, starting at one.'),
+            entry('pageSize', 'number', '每页条数。', 'Items per page.'),
+            entry('total', 'number', '记录总数。', 'Total items.', '0'),
+            entry('showSizeChanger', 'boolean', '显示每页条数选择器。', 'Show the page size selector.'),
+            entry('pageSizeOptions', 'string[]', '可选的每页条数。', 'Available page sizes.'),
             DISABLED,
-            SIZE,
         ],
         events: [
-            entry(
-                'update:page',
-                'page: number',
-                '页码变化或自动纠正越界页码。',
-                'Reports navigation and automatic corrections of out-of-range pages.',
-            ),
-            entry('update:pageSize', 'pageSize: number', '用户修改每页条数。', 'The user changed the page size.'),
-            entry(
-                'change',
-                'state: { page: number; pageSize: number }',
-                '用户操作后返回完整状态，自动纠正不触发。',
-                'Reports both values after a user action, not an automatic correction.',
-            ),
+            entry('change', 'page, pageSize', '页码或每页条数变化。', 'Page or page size changed.'),
+            entry('showSizeChange', 'current, size', '每页条数变化。', 'Page size changed.'),
         ],
-        slots: [entry('total', '{ total }', '自定义总数文案。', 'Customize the item count.')],
+        slots: [entry('itemRender', '{ page, type, originalElement }', '自定义分页项。', 'Render a pagination item.')],
     },
     empty: {
-        component: 'SysUiEmpty',
+        component: 'Empty',
         usage: text(
-            '用 description 说明暂无数据还是筛选无结果，通过 actions 提供创建首条记录、重置条件或尝试其他关键词的入口。',
-            'Explain whether data is missing or a filter returned no matches. Use actions to create a first record, reset filters or suggest a different query.',
+            '用 description 说明空状态，在默认插槽中提供下一步操作。',
+            'Explain the empty state with description and offer actions in the default slot.',
         ),
         props: [
-            entry('description', 'string', '空状态说明。', 'Empty state description.', text('暂无数据', 'No data')),
-            entry('compact', 'boolean', '缩小图标与留白。', 'Reduce icon size and spacing.', 'false'),
+            entry('description', 'string | VNode', '空状态说明。', 'Empty state description.'),
+            entry('image', 'string | VNode', '图片地址或自定义图形。', 'Image URL or custom graphic.'),
         ],
         events: [],
         slots: [
-            entry('image', '—', '替换默认图标。', 'Override the illustration.'),
-            entry('default', '—', '替换 description 内容。', 'Override the description.'),
-            entry('actions', '—', '显示恢复或创建操作。', 'Offer recovery or creation actions.'),
+            entry('default', '—', '底部操作。', 'Footer actions.'),
+            entry('image / description', '—', '自定义图片和说明。', 'Customize the image and description.'),
         ],
     },
     loading: {
-        component: 'SysUiLoading',
+        component: 'Spin',
         usage: text(
-            '用 active 控制状态，delay 避免短请求闪烁。需要暂停区域交互时开启 blocking，长任务可展示当前进度和暂停操作。',
-            'Bind active and set delay to prevent flicker on short requests. Use blocking to pause interaction and show progress or pause controls for long tasks.',
+            '用 Spin 包裹加载区域，绑定 spinning。用 delay 避免短请求闪烁。',
+            'Wrap content in Spin and bind spinning. Use delay to avoid flicker on short requests.',
         ),
         props: [
-            entry('active', 'boolean', '是否正在加载。', 'Whether loading is active.', 'true'),
-            entry(
-                'delay',
-                'number',
-                '显示加载提示前等待的毫秒数。',
-                'Milliseconds to wait before showing the indicator.',
-                '0',
-            ),
-            entry('text', 'string', '加载提示文字。', 'Loading message.', text('加载中…', 'Loading…')),
-            entry(
-                'blocking',
-                'boolean',
-                '加载时立即禁止操作包裹内容，包括延迟期间。',
-                'Block wrapped content immediately, including during the delay.',
-                'false',
-            ),
+            entry('spinning', 'boolean', '显示加载指示器。', 'Show the spinner.', 'true'),
+            entry('delay', 'number', '延迟显示的毫秒数。', 'Display delay in milliseconds.'),
+            entry('tip', 'string', '加载提示。', 'Loading text.'),
+            entry('size', "'small' | 'default' | 'large'", '指示器大小。', 'Spinner size.', "'default'"),
         ],
         events: [],
         slots: [
-            entry(
-                'default',
-                '—',
-                '包裹的内容；不传时只显示行内提示。',
-                'Content under the overlay. Omit for a standalone indicator.',
-            ),
-            entry('indicator', '—', '替换默认旋转图标。', 'Replace the spinner.'),
+            entry('default', '—', '加载区域内容。', 'Content being loaded.'),
+            entry('indicator', '—', '自定义加载图标。', 'Custom spinner icon.'),
         ],
     },
     'data-grid': {
-        component: 'SysUiDataGrid',
+        component: 'PrismDataGrid',
         usage: text(
-            '用 row-key 标识每条记录，传入本地 rows 或远程 load。列可用 columns 数组或 SysUiDataGridColumn 声明。按住 Shift 点击表头可追加排序；按需启用选择、分组、编辑、虚拟滚动与导出。',
-            'Identify each row with row-key and supply either rows or load. Define columns with an array or SysUiDataGridColumn children. Shift-click headers to add sort keys. Opt into selection, groups, editing, virtual scrolling and CSV export.',
+            '用 row-key 标识每条记录，传入本地 rows 或远程 load。列可用 columns 数组或 PrismDataGridColumn 声明。按住 Shift 点击表头可追加排序；按需启用选择、分组、编辑、虚拟滚动与导出。',
+            'Identify each row with row-key and supply either rows or load. Define columns with an array or PrismDataGridColumn children. Shift-click headers to add sort keys. Opt into selection, groups, editing, virtual scrolling and CSV export.',
         ),
         props: [
             entry(
@@ -1087,7 +844,7 @@ export const exampleApi: Readonly<Record<string, Example>> = {
         slots: [
             entry(
                 'default',
-                'SysUiDataGridColumn',
+                'PrismDataGridColumn',
                 '声明式列，不能同时传 columns。',
                 'Declare columns instead of passing columns.',
             ),
@@ -1162,6 +919,12 @@ export const exampleApi: Readonly<Record<string, Example>> = {
             ),
             entry('cancelChanges', '() => void', '放弃所有未提交的草稿。', 'Discard all pending drafts.'),
             entry(
+                'hasDraft / isSaving',
+                'readonly boolean',
+                '实例上的草稿和保存状态，用于保护外部切换操作。',
+                'Read draft and save state from the instance before changing modes or taking other external actions.',
+            ),
+            entry(
                 'scrollToKey',
                 '(key: RowKey) => Promise<boolean>',
                 '定位并聚焦行。远程仅在当前页查找。',
@@ -1232,8 +995,8 @@ export const exampleApi: Readonly<Record<string, Example>> = {
             entry(
                 'GridVirtual',
                 '{ height, rowHeight, overscan? }',
-                '高度单位为像素，默认额外渲染上下各 4 行。',
-                'Heights in pixels. Four buffer rows on each side by default.',
+                'height 为数据行可视高度（像素），不含表头、边框与滚动条。默认上下各缓冲 4 行。',
+                'Height is the visible data area in pixels, excluding the header, borders and scrollbar. Four buffer rows per side by default.',
             ),
             entry(
                 'GridExportOptions',

@@ -1,0 +1,100 @@
+th,
+td {
+    padding: 8px 10px;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid var(--m-line);
+    background: var(--m-surface);
+    transition: background-color var(--m-motion-fast) var(--m-ease-standard);
+
+    &[style*='sticky'] {
+        z-index: 1;
+        box-shadow:
+            1px 0 var(--m-line),
+            -1px 0 var(--m-line);
+    }
+}
+
+th {
+    position: relative;
+    text-align: inherit;
+    font-weight: var(--m-weight-semibold);
+    background: var(--m-bg);
+}
+
+.grid-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    height: auto;
+    min-height: var(--m-control-sm);
+    color: inherit;
+    white-space: normal;
+    text-align: inherit;
+    padding: 0;
+    font-weight: inherit;
+
+    &:hover:not(:disabled) {
+        color: var(--m-primary);
+    }
+}
+
+.grid-record {
+    &:hover td {
+        background: var(--m-hover);
+    }
+
+    &.is-selected td {
+        background: color-mix(in srgb, var(--m-primary) 10%, var(--m-surface));
+    }
+
+    &.is-removed .grid-value {
+        color: var(--m-muted);
+        text-decoration: line-through;
+    }
+
+    &:focus {
+        outline: 2px solid var(--m-primary);
+        outline-offset: -2px;
+    }
+
+    &:last-child td {
+        border-bottom: 0;
+    }
+}
+
+.grid-detail td,
+.grid-group td {
+    background: var(--m-bg);
+}
+
+.grid-detail td {
+    padding: 14px 20px;
+}
+
+.grid-insert td {
+    background: var(--m-soft);
+}
+
+.is-virtual {
+    overflow-anchor: none;
+
+    .grid-record td {
+        height: var(--row-height);
+        padding-block: 0;
+        border-bottom: 0;
+        box-shadow: inset 0 -1px var(--m-line);
+    }
+
+    .grid-value {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-height: var(--row-height);
+    }
+
+    .grid-spacer {
+        padding: 0;
+        border: 0;
+    }
+}

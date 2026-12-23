@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { pageSections } from '@prism/micro/registration';
-import { useI18n, useLocalizedTitle, SysUiModuleIcon } from '@prism/ui';
+import { useI18n, useLocalizedTitle, PrismModuleIcon } from '@prism/ui';
 import { modules } from '@/modules';
 import type { ShellPage } from '@/modules/registry';
 import { homePage } from '@/router/home';
@@ -37,7 +37,12 @@ watch(
 </script>
 
 <template>
-    <nav ref="navigationRef" :aria-label="t('shell.navigation')" :class="{ compact }">
+    <nav
+        ref="navigationRef"
+        class="overflow-x-hidden overflow-y-auto overscroll-contain"
+        :aria-label="t('shell.navigation')"
+        :class="{ compact }"
+    >
         <div class="menu-entry home-entry">
             <router-link
                 :to="homePage.path"
@@ -47,7 +52,7 @@ watch(
                 :title="getLocalizedTitle(homePage)"
                 @click="emit('navigate')"
             >
-                <sys-ui-module-icon :icon="homePage.icon" />
+                <prism-module-icon :icon="homePage.icon" />
                 <span>{{ getLocalizedTitle(homePage) }}</span>
             </router-link>
         </div>
@@ -76,7 +81,7 @@ watch(
                         :title="getLocalizedTitle(entry)"
                         @click="emit('navigate')"
                     >
-                        <sys-ui-module-icon :icon="entry.icon" :size="module.hasCatalog ? 'md' : 'lg'" />
+                        <prism-module-icon :icon="entry.icon" :size="module.hasCatalog ? 'md' : 'lg'" />
                         <span>{{ getLocalizedTitle(entry) }}</span>
                     </router-link>
                 </sidebar-branch>
@@ -87,8 +92,6 @@ watch(
 
 <style scoped lang="scss">
 nav {
-    overflow: hidden auto;
-    overscroll-behavior: contain;
     scrollbar-width: thin;
     padding-block: 10px 22px;
 }
@@ -109,6 +112,8 @@ nav :deep(.menu-row) {
     align-items: center;
     gap: 10px;
     width: 100%;
+    height: auto;
+    white-space: normal;
     min-height: calc(var(--m-hit-size) + 6px);
     border: 0;
     border-radius: var(--m-radius-md);

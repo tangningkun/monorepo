@@ -21,16 +21,19 @@ export function installStores(app: App) {
         if (!options.resetOnAccountChange) {
             return;
         }
+        /** 保留当前 Store 的调用上下文，作用域销毁时按同一函数引用移除重置任务。 */
         const reset = () => store.$reset();
         resets.add(reset);
         onScopeDispose(() => resets.delete(reset));
     });
     app.use(pinia);
 
+    /** 账号切换时仅重置本应用中声明了 resetOnAccountChange 的存活 Store。 */
     function resetAccount() {
         resets.forEach((reset) => reset());
     }
 
+    /** 释放本应用的 Pinia，手动清理后再卸载应用不会重复释放。 */
     function dispose() {
         if (disposed) {
             return;

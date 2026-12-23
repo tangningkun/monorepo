@@ -1,21 +1,27 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import {
+    Button as AButton,
+    Modal as AModal,
+    Radio as ARadio,
+    RadioGroup as ARadioGroup,
+    Tag as ATag,
+} from 'ant-design-vue';
+import {
     useI18n,
-    SysUiForm,
-    SysUiDataGrid,
-    SysUiDialog,
-    SysUiButton,
-    SysUiTag,
-    SysUiRadio,
-    SysUiRadioGroup,
+    useDialogFocus,
+    useOverlayOpen,
+    type FormHandle,
+    PrismForm,
+    PrismDataGrid,
     createQuery,
     fieldFor,
     type GridColumn,
     type SubmitAction,
 } from '@prism/ui';
-import type { Task } from '@prism/mock';
+import type { Task } from '@prism/domain';
 const { locale } = useI18n();
+/** 按当前语言选择任务表格和编辑表单的中文或英文文案。 */
 const label = (zh: string, en: string) => (locale.value === 'en' ? en : zh);
 type Draft = Pick<Task, 'title' | 'priority' | 'done'>;
 const options = [
@@ -49,7 +55,12 @@ const rows = ref<Task[]>(
 );
 let nextId = 13;
 const query = ref(createQuery({ pageSize: 5 }));
-const opened = ref(false);
+const opened = useOverlayOpen();
+const form = ref<FormHandle<Draft>>();
+const restoreFocus = useDialogFocus(
+    () => opened.value,
+    () => form.value?.focus('title') ?? false,
+);
 const editing = ref<number>();
 const draft = ref<Draft>({ title: '', priority: 'normal', done: false });
 const columns = computed<GridColumn<Task>[]>(() => [
@@ -75,6 +86,7 @@ const columns = computed<GridColumn<Task>[]>(() => [
     { id: 'done', field: 'done', title: label('状态', 'Status'), cellSlot: 'status', width: 120 },
     { id: 'edit', field: 'id', title: label('操作', 'Actions'), cellSlot: 'edit', width: 100 },
 ]);
+/** 复制所选行的可编辑字段并打开表单；不传行时使用新任务的默认值。 */
 function edit(row?: Readonly<Task>) {
     editing.value = row?.id;
     draft.value = row
@@ -82,6 +94,7 @@ function edit(row?: Readonly<Task>) {
         : { title: '', priority: 'normal', done: false };
     opened.value = true;
 }
+/** 提交未取消且三个字段均启用时更新本地任务；新增时插到表首并重置查询，保留每页条数。 */
 const save: SubmitAction<Draft> = async ({ model, activePaths }, signal) => {
     signal.throwIfAborted();
     const keys = ['title', 'priority', 'done'] as const;
@@ -100,26 +113,30 @@ const save: SubmitAction<Draft> = async ({ model, activePaths }, signal) => {
 </script>
 
 <template>
-    <sys-ui-data-grid v-model:query="query" :rows="rows" row-key="id" :columns="columns" :page-sizes="[5, 10]">
+    <prism-data-grid v-model:query="query" :rows="rows" row-key="id" :columns="columns" :page-sizes="[5, 10]">
         <template #toolbar>
-            <sys-ui-button variant="primary" @click="edit()">{{ label('新建任务', 'New task') }}</sys-ui-button>
+            <a-button type="primary" @click="edit()">{{ label('新建任务', 'New task') }}</a-button>
         </template>
         <template #status="{ row }"
-            ><sys-ui-tag :tone="row.done ? 'primary' : 'neutral'">{{
+            ><a-tag :color="row.done ? 'blue' : 'default'">{{
                 row.done ? label('已完成', 'Done') : label('待处理', 'Open')
-            }}</sys-ui-tag></template
+            }}</a-tag></template
         >
         <template #edit="{ row }"
-            ><sys-ui-button size="sm" variant="text" @click="edit(row)">{{
-                label('编辑', 'Edit')
-            }}</sys-ui-button></template
+            ><a-button size="small" type="text" @click="edit(row)">{{ label('编辑', 'Edit') }}</a-button></template
         >
-    </sys-ui-data-grid>
-    <sys-ui-dialog
+    </prism-data-grid>
+    <a-modal
         v-model:open="opened"
+        :after-close="restoreFocus"
+        :focus-trigger-after-close="false"
+        :footer="null"
+        destroy-on-close
         :title="editing ? label('编辑任务', 'Edit task') : label('新建任务', 'New task')"
     >
-        <sys-ui-form
+        <prism-form
+            v-if="opened"
+            ref="form"
             :initial-values="draft"
             :fields="fields"
             :columns="2"
@@ -128,18 +145,16 @@ const save: SubmitAction<Draft> = async ({ model, activePaths }, signal) => {
             @cancel="opened = false"
         >
             <template #priority="{ control }">
-                <sys-ui-radio-group v-bind="control">
-                    <sys-ui-radio v-for="option in options" :key="option.value" :value="option.value">{{
+                <a-radio-group v-bind="control">
+                    <a-radio v-for="option in options" :key="option.value" :value="option.value">{{
                         label(option.label, option.labelEn)
-                    }}</sys-ui-radio>
-                </sys-ui-radio-group>
+                    }}</a-radio>
+                </a-radio-group>
             </template>
             <template #actions="{ submitting, cancel }">
-                <sys-ui-button native-type="submit" variant="primary" :loading="submitting">{{
-                    label('保存', 'Save')
-                }}</sys-ui-button>
-                <sys-ui-button @click="cancel()">{{ label('取消', 'Cancel') }}</sys-ui-button>
+                <a-button html-type="submit" type="primary" :loading="submitting">{{ label('保存', 'Save') }}</a-button>
+                <a-button @click="cancel()">{{ label('取消', 'Cancel') }}</a-button>
             </template>
-        </sys-ui-form>
-    </sys-ui-dialog>
+        </prism-form>
+    </a-modal>
 </template>

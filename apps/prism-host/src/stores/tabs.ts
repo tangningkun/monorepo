@@ -9,10 +9,12 @@ export const useTabsStore = defineStore(
         const tabs = ref<Tab[]>([]);
         let catalog: readonly ShellPage[] | undefined;
 
+        /** 按标签顺序仅序列化页面键、固定状态和完整地址，展示信息由目录提供。 */
         function serializeTabs() {
             return JSON.stringify(tabs.value.map(({ key, pinned, fullPath }) => ({ key, pinned, fullPath })));
         }
 
+        /** 读取当前浏览器标签页的工作区快照，未保存或存储不可用时返回 null。 */
         function readSnapshot() {
             try {
                 return sessionStorage.getItem(tabsKey);
@@ -22,8 +24,8 @@ export const useTabsStore = defineStore(
             }
         }
 
+        /** 首次探测完成后才保存标签快照，避免内置页的临时标签覆盖原工作区。 */
         function persistTabs() {
-            // 探测完成前可以访问内置页面，但不能用临时标签覆盖已保存的工作区。
             if (!catalog) {
                 return;
             }
@@ -35,7 +37,9 @@ export const useTabsStore = defineStore(
             }
         }
 
+        /** 按可见目录校准标签并记录当前访问；首次探测完成时合并已保存的快照和临时标签。 */
         function syncTabs(pages: readonly ShellPage[], isDiscovered: boolean, fullPath: string, page?: ShellPage) {
+            /** 页面键与路径均匹配时才认定标签仍属于当前可见目录。 */
             const findPage = (tab: ShellPage) => pages.find(({ key, path }) => key === tab.key && path === tab.path);
             const currentPage = page && findPage(page);
             const isCatalogChanged = isDiscovered && catalog !== pages;
@@ -60,6 +64,7 @@ export const useTabsStore = defineStore(
             }
         }
 
+        /** 按页面键切换固定状态，将固定标签排在前面并尝试保存新顺序。 */
         function togglePin(key: string) {
             const tab = tabs.value.find((item) => item.key === key);
             if (!tab) {
@@ -70,6 +75,7 @@ export const useTabsStore = defineStore(
             persistTabs();
         }
 
+        /** 按对象引用移除未固定的目标标签，返回实际移除项供调用方清理页面缓存。 */
         function removeTabs(targets: readonly Tab[]) {
             const removed = tabs.value.filter((item) => !item.pinned && targets.includes(item));
             if (removed.length) {
@@ -79,6 +85,7 @@ export const useTabsStore = defineStore(
             return removed;
         }
 
+        /** 清空内存中的标签和目录引用，下次同步时按新账号重新读取快照。 */
         function $reset() {
             catalog = undefined;
             tabs.value = [];

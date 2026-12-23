@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { SysUiCheckbox, useI18n } from '@prism/ui';
+import { Checkbox as ACheckbox } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const { locale } = useI18n();
 const limit = 2;
@@ -13,13 +14,13 @@ const count = computed(() => workshops.value.filter((workshop) => workshop.chose
 </script>
 
 <template>
-    <sys-ui-checkbox
+    <a-checkbox
         v-for="workshop in workshops"
         :key="workshop.title"
-        v-model="workshop.chosen"
+        v-model:checked="workshop.chosen"
         :disabled="!workshop.chosen && count >= limit"
     >
         {{ locale === 'en' ? workshop.titleEn : workshop.title }}
-    </sys-ui-checkbox>
+    </a-checkbox>
     <output>{{ locale === 'en' ? 'Workshops selected:' : '已选工作坊：' }} {{ count }}/{{ limit }}</output>
 </template>

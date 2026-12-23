@@ -50,14 +50,40 @@ export const controlScenarios = {
                 'Type a keyword and press Enter to create a tag. Blank or duplicate entries are ignored. Remove a tag to add it again.',
         },
     ],
+    'copy-text': [
+        {
+            file: 'copy-text-demo',
+            title: '复制工单编号',
+            titleEn: 'Copy a ticket ID',
+            description: '点击按钮或按 Enter 复制编号。成功提示会在两秒后消失。浏览器禁止写入时，可直接选中编号复制。',
+            descriptionEn:
+                'Click the button or press Enter to copy the ID. The confirmation lasts two seconds. If the browser blocks copying, select the ID and copy it manually.',
+        },
+        {
+            file: 'copy-text-edit-demo',
+            title: '编辑交接备注',
+            titleEn: 'Edit a handover note',
+            description: '复制后修改备注，旧提示随即消失。空白备注无法复制。浏览器拒绝写入时，输入框自动选中全文。',
+            descriptionEn:
+                'Edit the note after copying to clear the previous result. Blank notes disable copying. If clipboard access fails, the input selects the full note.',
+        },
+        {
+            file: 'copy-text-retry-demo',
+            title: '重试获取分享链接',
+            titleEn: 'Retry loading a share link',
+            description: '首次获取链接会模拟失败。重试后才会写入剪贴板。如果写入受限，可以从只读框手动复制链接。',
+            descriptionEn:
+                'The first attempt simulates a failed link lookup. Retry to copy the link. If clipboard access is blocked, copy the link from the read-only field.',
+        },
+    ],
     input: [
         {
             file: 'input-demo',
             title: '按回车搜索项目',
             titleEn: 'Search projects on Enter',
-            description: '编辑项目名，观察右侧字数，再按 Enter 更新“上次搜索”。点击清空按钮可同时清除搜索记录。',
+            description: '输入项目名，按 Enter 搜索。输入法选词时不会提交，清空输入框会同时清除搜索记录。',
             descriptionEn:
-                'Edit the project name and watch the character count. Press Enter to update Last search, then clear the field to reset both values.',
+                'Enter a project name and press Enter to search. Confirming an IME candidate does not submit. Clear the field to reset the last search.',
         },
         {
             file: 'input-reveal-demo',
@@ -71,9 +97,9 @@ export const controlScenarios = {
             file: 'input-edit-demo',
             title: '解锁并聚焦名称',
             titleEn: 'Unlock and focus a name',
-            description: '先尝试修改只读名称，再点击“编辑名称”直接输入。按 Enter 或点击“完成”恢复只读状态。',
+            description: '点击“编辑名称”后输入新名称。按 Enter 或点击“完成”保存，按 Esc 或点击“取消”恢复原名。',
             descriptionEn:
-                'Try typing in the read-only field, then choose Edit name to focus it for editing. Press Enter or Done to lock it again.',
+                'Choose Edit name and type a new name. Save with Enter or Done, or restore the original with Esc or Cancel.',
         },
         {
             file: 'input-validation-demo',
@@ -89,18 +115,15 @@ export const controlScenarios = {
             file: 'number-input-demo',
             title: '以半小时为单位估算工时',
             titleEn: 'Estimate in half-hour steps',
-            description: '用 ↑ 和 ↓ 在 0–24 小时内调整工时。直接输入后可按 Esc 撤销草稿，或按 Enter 提交到下方读数。',
-            descriptionEn:
-                'Use ↑ and ↓ to adjust the estimate between 0 and 24 hours. Type a draft, then press Esc to discard it or Enter to commit it.',
+            description: '用 ↑ 和 ↓ 在 0–24 小时内按半小时调整工时，观察下方读数。',
+            descriptionEn: 'Use ↑ and ↓ to adjust the estimate in half-hour steps between 0 and 24 hours.',
         },
         {
             file: 'number-input-discount-demo',
             title: '保留上次有效的优惠',
             titleEn: 'Keep the last valid discount',
-            description:
-                '输入 120 并按 Enter，比较被拒绝的输入和生效优惠。改为 20 后提交，或点击清空按钮取消优惠和错误记录。',
-            descriptionEn:
-                'Enter 120 and press Enter to compare the rejected entry with the applied discount. Submit 20 instead, or clear the field to remove both the discount and rejection history.',
+            description: '比较输入 120 和 20 后的优惠金额，再清空输入。',
+            descriptionEn: 'Compare the applied discounts after entering 120 and 20, then clear the field.',
         },
         {
             file: 'number-input-total-demo',
@@ -149,9 +172,9 @@ export const controlScenarios = {
             title: '按时段刷新空闲会议室',
             titleEn: 'Refresh rooms by time slot',
             description:
-                '选好会议室后切换“下午场”，立即打开列表。查询期间会清除旧选择并暂停选择，随后显示新时段的房间。',
+                '选一号会议室，切到下午场并打开列表。原选择会清空，查询后只显示二号和三号。查询中切到其他组件再返回，只会重查最后选定的时段。',
             descriptionEn:
-                'Choose a room, switch the afternoon slot on and immediately reopen the list. The old choice clears and selection pauses until the new rooms arrive.',
+                'Choose Room A, turn on Afternoon and reopen the list. The selection clears, then only Rooms B and C appear. If you switch pages mid-query, returning restarts only the latest time slot.',
         },
     ],
     'date-picker': [
@@ -159,18 +182,16 @@ export const controlScenarios = {
             file: 'date-picker-demo',
             title: '跨月选择日期区间',
             titleEn: 'Pick a range across months',
-            description:
-                '先选结束日，再用 Page Up 回到上个月选择起点。第二次选择后区间自动排序；“选择今天”也可作为任一端点。',
-            descriptionEn:
-                'Pick the end first, then use Page Up to choose a start in the previous month. The dates are sorted after the second pick. Pick today works for either endpoint.',
+            description: '在 RangePicker 中选择不同月份的起止日期，核对区间。',
+            descriptionEn: 'Choose start and end dates in different months in RangePicker and check the range.',
         },
         {
             file: 'date-picker-booking-demo',
             title: '限定两周内的预约',
             titleEn: 'Book within a two-week window',
-            description: '从今天起的 14 天内选择一个预约日。试试首尾两天，再比较区间外不可用的日期。',
+            description: '从本地今天起的 14 天内选择预约日。重开面板或返回本页时更新范围，原日期过期会清空并提示。',
             descriptionEn:
-                'Book one of the 14 days starting today. Try the first and last available dates and compare them with the disabled dates outside the window.',
+                'Book one of the 14 days starting today. Reopening the calendar or returning to this page refreshes the window and clears an expired date with a notice.',
         },
         {
             file: 'date-picker-linked-demo',
@@ -192,9 +213,10 @@ export const controlScenarios = {
             file: 'date-picker-week-demo',
             title: '快捷生成七天报表周期',
             titleEn: 'Build a seven-day report window',
-            description: '在底部直接选从今天开始的 7 天，或先选一天再从该日起算。重新打开后点击“取消”可保留原区间。',
+            description:
+                '在底部直接选从今天开始的 7 天，或先选一天再从该日起算。重新打开会开始新选择，取消会恢复原区间。',
             descriptionEn:
-                'Use the footer shortcut for seven days starting today, or pick a different start first. Reopen the calendar and cancel to keep the previous range.',
+                'Use the footer shortcut for seven days starting today, or pick a different start first. Reopening starts a new selection; cancel to restore the previous range.',
         },
     ],
     'tree-select': [
@@ -227,10 +249,9 @@ export const controlScenarios = {
             file: 'tree-select-lazy-demo',
             title: '展开加载与失败重试',
             titleEn: 'Retry a failed branch load',
-            description:
-                '点击资源库左侧箭头，第一次加载会模拟失败。点击重试后选择图片或字体，再次展开时会复用已加载的内容。',
+            description: '展开资源库，首次加载失败后重新尝试。选择图片或字体，再展开查看已加载的内容。',
             descriptionEn:
-                'Expand Asset library with its arrow. The first request deliberately fails. Retry, choose Images or Fonts, then reopen the tree to see the cached children.',
+                'Expand the asset library and retry after the first failure. Select Images or Fonts, then reopen the branch to see its cached content.',
         },
         {
             file: 'tree-select-scope-demo',
@@ -300,9 +321,9 @@ export const controlScenarios = {
             file: 'checkbox-review-demo',
             title: '核对后提交订单',
             titleEn: 'Require a review before submitting',
-            description: '勾选核对声明以启用提交。提交后声明变为只读，点击“新订单”可重新核对。',
+            description: '勾选核对声明以启用提交。提交后复选框禁用，点击“新订单”可重新核对。',
             descriptionEn:
-                'Check the review statement to enable submission. The check becomes read-only once submitted. Start a new order to reset it.',
+                'Check the statement to enable submission. The checkbox is disabled after submission. Choose New order to start again.',
         },
         {
             file: 'checkbox-limit-demo',
@@ -352,9 +373,8 @@ export const controlScenarios = {
             file: 'dialog-receipt-demo',
             title: '查看收据与关闭方式',
             titleEn: 'Inspect a receipt and its dismissal',
-            description: '打开收据，分别用 Esc、遮罩和“完成”关闭。每次关闭后，外部文字都会显示最近的关闭方式。',
-            descriptionEn:
-                'View the receipt and dismiss it with Esc, the backdrop or Done. Check the last dismissal method next to the opener after each attempt.',
+            description: '打开收据，分别尝试按 Esc、点击遮罩和点击“完成”关闭 Modal。',
+            descriptionEn: 'Open the receipt and try closing the Modal with Escape, a mask click or Done.',
         },
         {
             file: 'dialog-guard-demo',
@@ -412,9 +432,9 @@ export const controlScenarios = {
             file: 'confirm-dialog-retry-demo',
             title: '异步发布失败后重试',
             titleEn: 'Retry a failed publication',
-            description: '发起发布，第一次提交会模拟连接中断。无需关闭窗口，点击“重试”即可完成发布，版本只增加一次。',
+            description: '首次发布模拟连接中断。保持 Modal 打开，点击“重试”完成发布。',
             descriptionEn:
-                'Publish a revision. The first attempt simulates an interrupted connection. Choose Retry in the same dialog to finish and advance the revision once.',
+                'The first attempt simulates a connection failure. Choose Retry in the same Modal to finish publishing.',
         },
         {
             file: 'confirm-dialog-abort-demo',
@@ -456,9 +476,8 @@ export const controlScenarios = {
             file: 'loading-demo',
             title: '加载遮罩与交互阻止',
             titleEn: 'Block interaction under an overlay',
-            description: '保持加载中，关闭“阻止交互”后尝试勾选“已审核”。重新开启阻止交互，即使遮罩尚未显示也无法修改。',
-            descriptionEn:
-                'Keep loading active, turn off Block interaction and try Reviewed. Re-enable blocking to prevent edits even before the overlay appears.',
+            description: '切换加载状态，观察 Spin 指示器，并尝试勾选“已审核”。',
+            descriptionEn: 'Toggle loading, watch the Spin indicator and try changing Reviewed.',
         },
         {
             file: 'loading-delay-demo',

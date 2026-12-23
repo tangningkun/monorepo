@@ -1,0 +1,19 @@
+.workbench {
+    overflow-wrap: anywhere;
+}
+
+.workbench .ant-btn.m-icon-button {
+    display: inline-flex;
+    padding: 0;
+    color: var(--m-secondary);
+
+    &:hover:not(:disabled) {
+        color: var(--m-primary);
+        background: var(--m-hover);
+    }
+}
+
+.workbench-panel p,
+.workbench-panel dt {
+    color: var(--m-secondary);
+}

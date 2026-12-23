@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pageWindow, parseNumber, stepNumber } from '../core/numbers';
+import { pageWindow, parseNumber, stepNumber } from '../src/core/numbers';
 
 test('数值确认区分清空、零和非法草稿，不提交非有限值或越界值', () => {
     const bounds = { min: 0, max: 2, precision: 2 };

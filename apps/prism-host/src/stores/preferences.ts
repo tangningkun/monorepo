@@ -4,6 +4,7 @@ export const TIME_ZONES = ['America/New_York', 'Europe/London', 'Asia/Shanghai',
 type TimeZone = (typeof TIME_ZONES)[number];
 
 export const usePreferencesStore = defineStore('host.preferences', () => {
+    /** 延迟到读写偏好时再访问 localStorage，便于持久化层捕获存储访问异常。 */
     const storage = () => localStorage;
     const timeZone = persistedRef<TimeZone>('Asia/Shanghai', {
         key: 'prism:zone',

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { SysUiButton, SysUiEmpty, SysUiIcon, SysUiInput, useI18n } from '@prism/ui';
+import { Button as AButton, Empty as AEmpty, Input as AInput } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const { locale } = useI18n();
 const query = ref('React');
@@ -9,27 +10,22 @@ const matches = computed(() => tools.filter((name) => name.toLowerCase().include
 </script>
 
 <template>
-    <sys-ui-input
-        v-model="query"
+    <a-input
+        v-model:value="query"
         type="search"
         :aria-label="locale === 'en' ? 'Find a tool' : '搜索工具'"
         :placeholder="locale === 'en' ? 'Find a tool' : '搜索工具'"
-        clearable
+        allow-clear
     />
     <output v-if="matches.length">{{ matches.join(' · ') }}</output>
-    <sys-ui-empty v-else compact>
-        <template #image><sys-ui-icon name="search" size="xl" /></template>
-        {{ locale === 'en' ? `No tools match “${query}”` : `没有匹配“${query}”的工具` }}
-        <template #actions>
-            <sys-ui-button size="sm" variant="text" @click="query = 'V'">{{
+    <a-empty v-else class="min-w-0 wrap-anywhere" :image="AEmpty.PRESENTED_IMAGE_SIMPLE">
+        <template #description>{{
+            locale === 'en' ? `No tools match “${query}”` : `没有匹配“${query}”的工具`
+        }}</template>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+            <a-button size="small" type="text" @click="query = 'V'">{{
                 locale === 'en' ? 'Try “V”' : '试试“V”'
-            }}</sys-ui-button>
-        </template>
-    </sys-ui-empty>
+            }}</a-button>
+        </div>
+    </a-empty>
 </template>
-
-<style scoped lang="scss">
-.sys-ui-empty {
-    overflow-wrap: anywhere;
-}
-</style>

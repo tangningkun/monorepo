@@ -1,0 +1,11 @@
+{
+    "extends": "@setting/tsconfig/base.json",
+    "compilerOptions": {
+        "moduleResolution": "bundler",
+        "noEmit": true,
+        "strictFunctionTypes": true,
+        "noImplicitAny": true,
+        "types": ["node"]
+    },
+    "include": ["*.ts", "../vite/tests/production.ts", "../../tests/e2e/**/*.ts"]
+}

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import AButton from 'ant-design-vue/es/button';
+import ALink from 'ant-design-vue/es/typography/Link';
 
 defineProps<{ msg: string }>();
 
@@ -10,7 +12,7 @@ const clickCount = ref(0);
     <h1>{{ msg }}</h1>
 
     <div class="card">
-        <button type="button" @click="clickCount++">count is {{ clickCount }}</button>
+        <a-button @click="clickCount++">count is {{ clickCount }}</a-button>
         <p>
             Edit
             <code>components/hello-world.vue</code> to test HMR
@@ -19,12 +21,12 @@ const clickCount = ref(0);
 
     <p>
         Check out
-        <a href="https://vuejs.org/guide/quick-start.html#local" target="_blank">create-vue</a>, the official Vue + Vite
-        starter
+        <a-link href="https://vuejs.org/guide/quick-start.html#local" target="_blank">create-vue</a-link>, the official
+        Vue + Vite starter
     </p>
     <p>
         Install
-        <a href="https://github.com/vuejs/language-tools" target="_blank">Volar</a>
+        <a-link href="https://github.com/vuejs/language-tools" target="_blank">Volar</a-link>
         in your IDE for a better DX
     </p>
     <p class="read-the-docs">Click on the Vite and Vue logos to learn more</p>

@@ -53,10 +53,19 @@ export function createPageRouter<C extends PageCatalog>(
             }
         });
     }
+    let disposed = false;
     return Object.assign(router, {
+        /** 只释放一次宿主导航订阅和本次挂载的历史监听。 */
         dispose() {
-            unsubscribe?.();
-            history.destroy();
+            if (disposed) {
+                return;
+            }
+            disposed = true;
+            try {
+                unsubscribe?.();
+            } finally {
+                history.destroy();
+            }
         },
     });
 }

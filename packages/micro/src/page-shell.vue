@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
-import { SysUiStandaloneBar, SysUiModuleIcon, useLocalizedTitle } from '@prism/ui';
+import { PrismStandaloneBar, PrismModuleIcon, useLocalizedTitle } from '@prism/ui';
 import { useMicro, type PageCatalog } from './index';
 import { sortByOrder } from './registration';
 import PageOutlet from './page-outlet.vue';
@@ -15,11 +15,11 @@ const current = computed(() => pages.value.find((page) => page.id === route.name
 </script>
 
 <template>
-    <sys-ui-standalone-bar v-if="!host" :page-title="current ? label(current) : title" />
+    <prism-standalone-bar v-if="!host" :page-title="current ? label(current) : title" />
     <div :class="{ 'm-standalone': !host }">
         <nav v-if="host?.navigation?.version !== 1" :aria-label="title">
             <router-link v-for="page in pages" :key="page.id" :to="{ name: page.id }">
-                <sys-ui-module-icon v-if="page.icon" :icon="page.icon" size="sm" />{{ label(page) }}
+                <prism-module-icon v-if="page.icon" :icon="page.icon" size="sm" />{{ label(page) }}
             </router-link>
         </nav>
         <page-outlet :catalog="catalog" />

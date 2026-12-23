@@ -1,5 +1,16 @@
 import type { Linter } from 'eslint';
 
+const FRAMEWORK_IMPORTS = ['vue', '@vue/*', '@vueuse/*', 'vue-router', 'pinia', 'ant-design-vue'];
+const RUNTIME_RESTRICTIONS = ['@setting/*', '@prism/utils/node', '**/apps/**', '**/packages/**', '**/src'];
+const UNIT_TESTS = ['{apps,packages,settings}/*/tests/**/*.{ts,tsx}'];
+const DOCUMENTED_SOURCES = [
+    '{apps,packages,settings}/*/src/**/*.{ts,tsx,vue}',
+    'settings/{lint,e2e}/**/*.{ts,mjs,cjs}',
+    'apps/*/vite.config.ts',
+    ...UNIT_TESTS,
+    'tests/e2e/**/*.ts',
+];
+
 const config: Linter.LegacyConfig = {
     root: true,
     env: {
@@ -24,16 +35,141 @@ const config: Linter.LegacyConfig = {
     plugins: ['@typescript-eslint'],
     overrides: [
         {
-            files: ['*.vue'],
+            files: DOCUMENTED_SOURCES,
             rules: {
                 '@typescript-eslint/naming-convention': [
                     'error',
                     { selector: ['function', 'method'], format: ['camelCase'] },
+                    // Vite 注入的编译期标识符保留双下划线，与 define 配置一致。
+                    { selector: 'variable', filter: '^__MICRO_SOURCES__$', format: null },
                     // const 也用于 ref、computed 和组合函数返回值，不能一律要求大写。
                     { selector: 'variable', modifiers: ['const'], format: ['camelCase', 'UPPER_CASE'] },
                     { selector: 'variable', format: ['camelCase'] },
                     { selector: 'parameter', format: ['camelCase'], leadingUnderscore: 'allowSingleOrDouble' },
                     { selector: 'typeLike', format: ['PascalCase'] },
+                ],
+                'require-jsdoc': [
+                    'error',
+                    {
+                        require: {
+                            FunctionDeclaration: true,
+                            MethodDefinition: true,
+                            ArrowFunctionExpression: true,
+                            FunctionExpression: true,
+                        },
+                    },
+                ],
+            },
+        },
+        {
+            files: UNIT_TESTS,
+            rules: {
+                'no-restricted-imports': [
+                    'error',
+                    {
+                        patterns: [
+                            { group: ['**/src', '!../src'], message: '测试只可直接读取本包源码，跨包使用公开入口。' },
+                        ],
+                    },
+                ],
+            },
+        },
+        {
+            files: ['packages/utils/src/**/*.ts'],
+            rules: {
+                'no-restricted-imports': [
+                    'error',
+                    {
+                        patterns: [
+                            {
+                                group: [...FRAMEWORK_IMPORTS, '@prism/*', '@setting/*', '../*'],
+                                message: '公共工具只接收数据和回调，不依赖上层应用、组件或状态。',
+                            },
+                        ],
+                    },
+                ],
+            },
+        },
+        {
+            files: ['apps/*/src/**/*.{ts,tsx,vue}', 'packages/{micro,auth,stores,ui}/src/**/*.{ts,tsx,vue}'],
+            rules: {
+                'no-restricted-imports': ['error', { patterns: RUNTIME_RESTRICTIONS }],
+            },
+        },
+        {
+            files: ['packages/domain/src/**/*.ts'],
+            excludedFiles: ['packages/domain/src/vue/**/*.ts'],
+            rules: {
+                'no-restricted-imports': [
+                    'error',
+                    { patterns: [...RUNTIME_RESTRICTIONS, ...FRAMEWORK_IMPORTS, '@prism/*', '**/vue', '*.vue'] },
+                ],
+            },
+        },
+        {
+            files: ['packages/domain/src/vue/**/*.ts'],
+            rules: {
+                'no-restricted-imports': [
+                    'error',
+                    { patterns: [...RUNTIME_RESTRICTIONS, '@prism/*', 'ant-design-vue'] },
+                ],
+            },
+        },
+        {
+            files: ['apps/prism-*/src/**/*.{ts,tsx,vue}'],
+            excludedFiles: [
+                'apps/prism-library/src/**',
+                'apps/prism-*/src/{main.ts,app.vue}',
+                'apps/prism-host/src/session/{cache,demo}.ts',
+            ],
+            rules: {
+                'no-restricted-imports': ['error', { patterns: [...RUNTIME_RESTRICTIONS, '@prism/mock'] }],
+            },
+        },
+        {
+            files: ['packages/mock/src/**/*.ts'],
+            rules: {
+                'no-restricted-imports': [
+                    'error',
+                    { patterns: [...RUNTIME_RESTRICTIONS, '@prism/ui', '@prism/micro', 'ant-design-vue'] },
+                ],
+            },
+        },
+        {
+            files: [
+                'packages/ui/src/**/core/**/*.ts',
+                'packages/{request,api}/src/**/*.ts',
+                'apps/*/src/{features,pages}/**/model.ts',
+            ],
+            rules: {
+                'no-restricted-imports': [
+                    'error',
+                    {
+                        patterns: [
+                            {
+                                group: [
+                                    ...RUNTIME_RESTRICTIONS,
+                                    ...FRAMEWORK_IMPORTS,
+                                    '@prism/ui',
+                                    '@prism/auth',
+                                    '@prism/stores',
+                                    '@prism/micro',
+                                    '@prism/mock',
+                                    '@prism/domain/vue',
+                                    '@prism/api',
+                                    '@prism/utils/dom',
+                                    '@prism/utils/download',
+                                    '**/stores',
+                                    '**/composables',
+                                    '**/components',
+                                    '**/router',
+                                    '**/view/**',
+                                    '*.vue',
+                                ],
+                                message: '纯逻辑、请求和 API 层不能依赖视图、状态或浏览器专用工具。',
+                            },
+                        ],
+                    },
                 ],
             },
         },

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { SysUiButton, SysUiInput, SysUiTag, useI18n } from '@prism/ui';
+import { Button as AButton, Input as AInput, Tag as ATag } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const { locale } = useI18n();
 const keywords = ref(['Vue', 'Vite']);
 const draft = ref('');
 const canAdd = computed(() => draft.value.trim() && !keywords.value.includes(draft.value.trim()));
 
+/** 去除首尾空白后仅添加非空且不重复的关键词，添加成功才清空输入框。 */
 function addKeyword() {
     if (canAdd.value) {
         keywords.value.push(draft.value.trim());
@@ -16,23 +18,21 @@ function addKeyword() {
 </script>
 
 <template>
-    <sys-ui-input
-        v-model="draft"
-        :max-length="16"
+    <a-input
+        v-model:value="draft"
+        :maxlength="16"
         :aria-label="locale === 'en' ? 'Keyword' : '关键词'"
         :placeholder="locale === 'en' ? 'New keyword' : '新关键词'"
-        @enter.prevent="addKeyword"
+        @press-enter.prevent="addKeyword"
     />
-    <sys-ui-button size="sm" :disabled="!canAdd" @click="addKeyword">{{
-        locale === 'en' ? 'Add' : '添加'
-    }}</sys-ui-button>
-    <sys-ui-tag v-for="(keyword, index) in keywords" :key="keyword" closable @close="keywords.splice(index, 1)">
+    <a-button size="small" :disabled="!canAdd" @click="addKeyword">{{ locale === 'en' ? 'Add' : '添加' }}</a-button>
+    <a-tag
+        v-for="(keyword, index) in keywords"
+        :key="keyword"
+        class="whitespace-normal! wrap-anywhere"
+        closable
+        @close="keywords.splice(index, 1)"
+    >
         {{ keyword }}
-    </sys-ui-tag>
+    </a-tag>
 </template>
-
-<style scoped lang="scss">
-.sys-ui-tag {
-    overflow-wrap: anywhere;
-}
-</style>

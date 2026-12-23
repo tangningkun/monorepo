@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { Button as AButton, Input as AInput, Modal as AModal } from 'ant-design-vue';
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { usePermission } from '@prism/auth';
-import { useI18n, SysUiButton, SysUiDialog, SysUiIcon, SysUiInput, SysUiUserAvatar } from '@prism/ui';
-import { createScreenLock, matchesScreenLock, screenLockKey } from './screenLock';
+import { useI18n, PrismIcon, PrismUserAvatar } from '@prism/ui';
+import { createScreenLock, matchesScreenLock, screenLockKey } from '../session/screen-lock';
 
 const CLOCK_INTERVAL_MS = 1_000;
 
@@ -13,7 +14,7 @@ const emit = defineEmits<{ 'update:locked': [locked: boolean]; cancel: []; logou
 // 弹窗底部按钮通过 form 属性关联表单，前缀避免与独立挂载的微应用 ID 冲突。
 const lockFormId = `prism-screen-lock-${useId()}`;
 const lockDialogRef = ref<HTMLDialogElement>();
-const passwordInputRef = ref<InstanceType<typeof SysUiInput>>();
+const passwordInputRef = ref<{ focus(): void }>();
 const password = ref('');
 const isSubmitting = ref(false);
 const errorMessages = computed(() => ({
@@ -129,7 +130,7 @@ async function handleLockSubmit() {
     <dialog
         v-if="locked"
         ref="lockDialogRef"
-        class="sys-ui-dialog privacy-mask"
+        class="privacy-mask"
         aria-modal="true"
         :aria-labelledby="lockFormId"
         closedby="none"
@@ -140,69 +141,86 @@ async function handleLockSubmit() {
         <div class="lock-content">
             <time :datetime="new Date(currentTime).toISOString()">{{ timeFormatter.format(currentTime) }}</time>
             <div class="lock-date">{{ dateFormatter.format(currentTime) }} · {{ timeZone }}</div>
-            <form class="unlock-form" novalidate @submit.prevent="handleLockSubmit">
-                <sys-ui-user-avatar />
+            <form class="unlock-form grid gap-2.5" novalidate @submit.prevent="handleLockSubmit">
+                <prism-user-avatar />
                 <strong>{{ snapshot?.user.displayName }}</strong>
-                <div :id="lockFormId" class="lock-title"><sys-ui-icon name="lock" />{{ t('lock.locked') }}</div>
-                <sys-ui-input
+                <div :id="lockFormId" class="lock-title flex items-center justify-center gap-1.5">
+                    <prism-icon name="lock" />{{ t('lock.locked') }}
+                </div>
+                <a-input
                     ref="passwordInputRef"
-                    v-model="password"
+                    v-model:value="password"
                     type="password"
-                    size="lg"
+                    size="large"
                     autofocus
                     autocomplete="off"
                     :readonly="isSubmitting"
                     :placeholder="t('lock.prompt')"
                     :aria-label="t('lock.password')"
+                    :status="errorKey ? 'error' : undefined"
                     :aria-invalid="!!errorKey"
                     @input="errorKey = undefined"
                 />
                 <div v-if="errorKey" class="lock-error" role="alert">{{ errorMessages[errorKey] }}</div>
-                <sys-ui-button native-type="submit" variant="primary" size="lg" :loading="isSubmitting">{{
-                    t('lock.unlock')
-                }}</sys-ui-button>
-                <sys-ui-button variant="text" :disabled="isSubmitting" @click="emit('logout')">
-                    <sys-ui-icon name="logout" />{{ t('account.logout') }}
-                </sys-ui-button>
+                <a-button
+                    html-type="submit"
+                    type="primary"
+                    size="large"
+                    :loading="isSubmitting"
+                    :disabled="isSubmitting"
+                    >{{ t('lock.unlock') }}</a-button
+                >
+                <a-button type="text" :disabled="isSubmitting" @click="emit('logout')">
+                    <prism-icon name="logout" />{{ t('account.logout') }}
+                </a-button>
             </form>
         </div>
     </dialog>
-    <sys-ui-dialog
+    <a-modal
         v-else
+        centered
+        destroy-on-close
         open
         :title="t('lock.action')"
         :width="420"
-        :close-label="t('ui.closeDialog')"
-        :before-close="() => !isSubmitting"
-        @update:open="emit('cancel')"
+        :closable="!isSubmitting"
+        :mask-closable="!isSubmitting"
+        :keyboard="!isSubmitting"
+        @cancel="!isSubmitting && emit('cancel')"
     >
         <form :id="lockFormId" novalidate @submit.prevent="handleLockSubmit">
             <p class="lock-hint">
                 {{ t('lock.hint') }}
             </p>
-            <sys-ui-input
+            <a-input
                 ref="passwordInputRef"
-                v-model="password"
+                v-model:value="password"
                 type="password"
                 autofocus
                 autocomplete="new-password"
                 :readonly="isSubmitting"
                 :placeholder="t('lock.set')"
                 :aria-label="t('lock.password')"
+                :status="errorKey ? 'error' : undefined"
                 :aria-invalid="!!errorKey"
                 @input="errorKey = undefined"
             >
-                <template #prefix><sys-ui-icon name="lock" /></template>
-            </sys-ui-input>
+                <template #prefix><prism-icon name="lock" /></template>
+            </a-input>
             <div v-if="errorKey" class="lock-error" role="alert">{{ errorMessages[errorKey] }}</div>
         </form>
         <template #footer>
-            <sys-ui-button :disabled="isSubmitting" @click="emit('cancel')">{{ t('ui.cancel') }}</sys-ui-button>
-            <sys-ui-button :form="lockFormId" native-type="submit" variant="primary" :loading="isSubmitting">{{
-                t('lock.action')
-            }}</sys-ui-button>
+            <a-button :disabled="isSubmitting" @click="emit('cancel')">{{ t('ui.cancel') }}</a-button>
+            <a-button
+                :form="lockFormId"
+                html-type="submit"
+                type="primary"
+                :loading="isSubmitting"
+                :disabled="isSubmitting"
+                >{{ t('lock.action') }}</a-button
+            >
         </template>
-    </sys-ui-dialog>
+    </a-modal>
 </template>
 
 <style scoped lang="scss">
@@ -264,8 +282,6 @@ async function handleLockSubmit() {
 }
 
 .unlock-form {
-    display: grid;
-    gap: 10px;
     padding: clamp(20px, 5vw, 32px);
     background: var(--m-surface);
     border-radius: var(--m-radius);
@@ -283,10 +299,6 @@ async function handleLockSubmit() {
 }
 
 .lock-title {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 6px;
     color: var(--m-secondary);
     margin-bottom: 8px;
 }

@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { formatCurrency } from '@prism/utils';
 import { computed, ref } from 'vue';
-import { SysUiNumberInput, useI18n } from '@prism/ui';
+import { InputNumber as AInputNumber } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const { locale } = useI18n();
 const price = ref<number | null>(12.5);
@@ -9,31 +11,33 @@ const total = computed(() => {
     if (price.value === null || quantity.value === null) {
         return '—';
     }
-    return new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'CNY' }).format(
-        price.value * quantity.value,
-    );
+    return formatCurrency(price.value * quantity.value, 'CNY', locale.value);
 });
 </script>
 
 <template>
-    <sys-ui-number-input
-        v-model="price"
+    <a-input-number
+        class="w-48!"
+        :value="price ?? ''"
         :aria-label="locale === 'en' ? 'Unit price in yuan' : '单价（元）'"
         :min="0"
         :max="9999"
         :precision="2"
         :step="0.1"
+        @update:value="price = $event == null ? null : Number($event)"
     >
         <template #prefix>{{ locale === 'en' ? 'Price' : '单价' }} ¥</template>
-    </sys-ui-number-input>
-    <sys-ui-number-input
-        v-model="quantity"
+    </a-input-number>
+    <a-input-number
+        class="w-48!"
+        :value="quantity ?? ''"
         :aria-label="locale === 'en' ? 'Quantity' : '数量'"
         :min="1"
         :max="99"
         :precision="0"
+        @update:value="quantity = $event == null ? null : Number($event)"
     >
         <template #prefix>{{ locale === 'en' ? 'Quantity' : '数量' }}</template>
-    </sys-ui-number-input>
+    </a-input-number>
     <output>{{ locale === 'en' ? 'Total:' : '总价：' }} {{ total }}</output>
 </template>

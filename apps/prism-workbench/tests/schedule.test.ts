@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { Task } from '@prism/mock';
-import { buildSchedule } from '../src/schedule';
+import type { Task } from '@prism/domain';
+import { buildSchedule } from '../src/pages/schedule/model';
 
 test('日历保留已完成任务；待办分组按本地日历跨月计算未来七天，不含今天', () => {
+    /** 生成仅截止日和完成状态不同的任务，隔离日期分组条件。 */
     const task = (id: number, dueDate?: string, done = false): Task => ({
         id,
         title: `任务 ${id}`,

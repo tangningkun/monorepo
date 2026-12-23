@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useI18n, SysUiForm, SysUiButton, SysUiSwitch, fieldFor, type Option } from '@prism/ui';
+import { Button as AButton, Switch as ASwitch } from 'ant-design-vue';
+import { useI18n, PrismForm, fieldFor, type Option } from '@prism/ui';
 import { mockDelay } from '@prism/mock';
 const { locale } = useI18n();
+/** 按当前语言选择交付方式表单的中文或英文文案。 */
 const label = (zh: string, en: string) => (locale.value === 'en' ? en : zh);
 const initial = { onsite: true, region: 'east', city: 'sh' as string | null };
 const fail = ref(false);
 const ready = ref(false);
 const field = fieldFor<typeof initial>();
+/** 按区域模拟不同延迟的城市选项加载，支持取消和单次失败。 */
 async function cities(model: Readonly<typeof initial>, signal: AbortSignal): Promise<Option[]> {
     const east = model.region === 'east';
     await mockDelay(east ? 750 : 200, signal);
@@ -52,7 +55,7 @@ const fields = computed(() => [
 </script>
 
 <template>
-    <sys-ui-form
+    <prism-form
         :fields="fields"
         :initial-values="initial"
         :columns="2"
@@ -60,11 +63,11 @@ const fields = computed(() => [
         @field-change="ready = false"
     >
         <template #actions>
-            <sys-ui-button native-type="submit" variant="primary">{{
-                label('确认交付', 'Confirm delivery')
-            }}</sys-ui-button>
-            <sys-ui-switch v-model="fail">{{ label('下次加载失败', 'Fail next load') }}</sys-ui-switch>
+            <a-button html-type="submit" type="primary">{{ label('确认交付', 'Confirm delivery') }}</a-button>
+            <label class="inline-flex items-center gap-2"
+                ><a-switch v-model:checked="fail" />{{ label('下次加载失败', 'Fail next load') }}</label
+            >
             <output v-if="ready">{{ label('交付方式已确认', 'Delivery confirmed') }}</output>
         </template>
-    </sys-ui-form>
+    </prism-form>
 </template>

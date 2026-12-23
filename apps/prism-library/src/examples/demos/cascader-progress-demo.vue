@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { SysUiCascader, useI18n, type Option, type OptionKey } from '@prism/ui';
+import { Cascader as ACascader, type CascaderProps } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
-const catalog: Option[] = [
+const { locale } = useI18n();
+
+const catalog = [
     {
         value: 'books',
         label: '图书',
@@ -26,19 +29,27 @@ const catalog: Option[] = [
         ],
     },
 ];
-const { locale } = useI18n();
-const category = ref<OptionKey[]>([]);
-const lastPath = ref<OptionKey[]>([]);
+const category = ref<(string | number)[]>([]);
+const lastPath = ref<(string | number)[]>([]);
+/** 显示当前浏览路径，只在到达叶子或清空时更新已选分类。 */
+const browse: CascaderProps['onChange'] = (path, selected) => {
+    lastPath.value = path?.flat() ?? [];
+    if (!selected?.flat().at(-1)?.children?.length) {
+        category.value = lastPath.value;
+    }
+};
 </script>
 
 <template>
-    <sys-ui-cascader
-        v-model="category"
+    <a-cascader
+        class="w-full"
+        :value="category"
+        change-on-select
+        :field-names="{ label: locale === 'en' ? 'labelEn' : 'label' }"
         :options="catalog"
         :aria-label="locale === 'en' ? 'Book category' : '图书分类'"
-        clearable
-        @path-change="lastPath = $event"
-        @clear="lastPath = []"
+        allow-clear
+        @change="browse"
     />
     <output>{{ locale === 'en' ? 'Last browsed:' : '上次浏览：' }} {{ lastPath.join(' / ') || '—' }}</output>
     <output>{{ locale === 'en' ? 'Applied:' : '已应用：' }} {{ category.join(' / ') || '—' }}</output>

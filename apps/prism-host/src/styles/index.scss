@@ -1,0 +1,13 @@
+.ant-btn.m-icon-button {
+    display: inline-flex;
+    height: auto;
+    padding: 0;
+    border: 0;
+    color: var(--m-secondary);
+
+    &:not(:disabled):hover,
+    &[aria-expanded='true'] {
+        background: var(--m-hover);
+        color: var(--m-primary);
+    }
+}

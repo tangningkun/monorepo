@@ -2,7 +2,7 @@
 
 [分期计划](./development-plan.md) · [任务 B](./parallel-b-request-auth.md) · [表单契约](./forms-and-controls.md) · [组件规范](./component-architecture.md) · [DataGrid](./data-grid.md)
 
-**目标**　在 `@prism/ui` 交付 `SysUiForm` 和 `SysUiFormItem`。打开组件库的 `/form`，能新增、校验、保存和编辑任务，在表格中搜索、排序、翻页。所有操作可在本地独立运行。
+**目标**　在 `@prism/ui` 交付 `PrismForm` 和 `PrismFormItem`。打开组件库的 `/form`，能新增、校验、保存和编辑任务，在表格中搜索、排序、翻页。所有操作可在本地独立运行。
 
 **起点**　先用现有 Input、Select、Switch、Dialog 和 DataGrid 打通一次保存。随后补齐 Drawer、Message、RadioGroup 和 Textarea。B 的请求包、登录状态和真实后端都不作为开工条件。
 
@@ -12,12 +12,12 @@
 
 | 位置 | 本任务负责的内容 |
 | --- | --- |
-| `packages/ui/form/core/`、`packages/ui/form/view/`（新增） | 纯 TypeScript 字段与校验逻辑，Vue 表单和表单项 |
-| [UI 包](../../packages/ui/) | `controls/` 下的配套控件、`index.ts` 导出、双语文案、样式与 `tests/*.test.ts` |
+| [表单核心](../../packages/ui/src/form/core/)、[表单视图](../../packages/ui/src/form/view/) | 纯 TypeScript 字段与校验逻辑，Vue 表单和表单项 |
+| [UI 包](../../packages/ui/) | 配套控件（现直接使用 Ant Design Vue）、`src/index.ts` 导出、双语文案、样式与 `tests/*.test.ts` |
 | [组件库应用](../prism-library/) | 示例路由、交互演示、可复制源码、双语 API 和测试 |
 | [表单契约](./forms-and-controls.md)、[组件规范](./component-architecture.md) | 实现后更新 API、完成状态和示例统计 |
 
-只读复用[任务模型](../../packages/mock/tasks.ts)。示例在组件库内维护独立数据副本，避免改写真正的任务清单。保持 `prism-host`、`prism-tasks`、`packages/micro`、`packages/mock` 和根依赖文件不变。B 负责根脚本和锁文件。
+只读复用[任务模型](../../packages/domain/src/tasks.ts)。示例在组件库内维护独立数据副本，避免改写真正的任务清单。保持 `prism-host`、`prism-tasks`、`packages/micro`、`packages/mock` 和根依赖文件不变。B 负责根脚本和锁文件。
 
 ## A1 · 先把表单的行为写成测试
 
@@ -29,7 +29,7 @@
 
 ## A2 · 接入 Vue 和保存流程
 
-- [x] 导出 `SysUiForm`、`SysUiFormItem` 和公共类型。支持 `fields` 配置、`#default="{ control }"` 搭配 `v-bind="control"` 的自由布局，以及局部插槽覆盖。复用同一注册表，避免重复渲染或重复绑定。
+- [x] 导出 `PrismForm`、`PrismFormItem` 和公共类型。支持 `fields` 配置、`#default="{ control }"` 搭配 `v-bind="control"` 的自由布局，以及局部插槽覆盖。复用同一注册表，避免重复渲染或重复绑定。
 - [x] 支持顶部与左侧标签、多列和窄屏单列。标签、提示、错误与真实输入元素关联。提交失败后显示摘要并聚焦首个可操作的错误字段。中文组词期间回车不会提交。
 - [x] 暴露 `validate`、`validateField`、`clearErrors`、`setErrors`、`focus`、`reset`、`submit`、`cancel`。原生提交和编程提交共用入口。校验期间快照变化则停止本次提交，保存中防重复。
 - [x] 按下列接口交付。无 `submitAction` 时只通知 `submit`。有回调时由回调唯一执行保存，成功后触发 `success` 并更新基线。失败触发 `submit-error`，保留输入。重置、取消和卸载时停止旧请求并忽略迟到结果。
@@ -62,17 +62,17 @@ interface FieldIssue<M> {
 | 4. 校验与重试 | 演示跨字段校验、异步查重和模拟保存失败。字段错误可定位，未知错误进摘要，双击只保存一次 |
 | 5. 表单与表格 | 本地保存生成稳定数字 `id`，表格能查到新增行。排序、翻页后编辑该行，取消不污染原数据 |
 
-- [x] 更新[组件库路由测试](../prism-library/tests/router.test.ts)。从目录派生页面集合并验证路径唯一性、独立与嵌入解析，以及场景文件无缺失、无重复、无遗漏；`form` 已加入五场景断言集合。当前为 23 个公开页，其中 21 个组件详情页，共 80 个交互场景。
+- [x] 更新[组件库路由测试](../prism-library/tests/router.test.ts)。从目录派生页面集合并验证路径唯一性、独立与嵌入解析，以及场景文件无缺失、无重复、无遗漏；`form` 已加入五场景断言集合。本阶段验收时为 23 个公开页，其中 21 个组件详情页，共 80 个交互场景；最新数量见[组件架构](./component-architecture.md#查看示例与源码)。
 - [x] **首个可交付版本**　前五个示例均通过，独立访问 `/form` 和宿主访问 `/library/form` 均可用。此时即可演示，无需等配套控件完成。
 
 ## A4 · 配套控件
 
 | 顺序 | 交付与验收 |
 | --- | --- |
-| 1. `SysUiDrawer` | 复用 Dialog 的关闭守卫和焦点管理。在抽屉中编辑任务，Esc 和遮罩关闭都经过守卫，关闭后焦点回到触发按钮 |
-| 2. `SysUiMessage` | 展示成功、失败及手动关闭。可被读屏识别。页面停用或卸载后清理计时器和实例 |
-| 3. `SysUiRadioGroup` 与 `SysUiRadio` | 支持方向键、禁用项和受控更新，区分数字 `0` 与字符串 `'0'` |
-| 4. `SysUiTextarea` | 支持字数限制、只读、中文输入和多行换行。普通回车保留换行 |
+| 1. `Drawer` | 复用 Dialog 的关闭守卫和焦点管理。在抽屉中编辑任务，Esc 和遮罩关闭都经过守卫，关闭后焦点回到触发按钮 |
+| 2. `message` | 展示成功、失败及手动关闭。可被读屏识别。页面停用或卸载后清理计时器和实例 |
+| 3. `RadioGroup` 与 `Radio` | 支持方向键、禁用项和受控更新，区分数字 `0` 与字符串 `'0'` |
+| 4. `Textarea` | 支持字数限制、只读、中文输入和多行换行。普通回车保留换行 |
 
 - [x] 每组配套控件提供 3–5 个双语示例和 API，验证浅色、深色、切换语言、键盘操作及 390px 宽度。弹层留在当前应用的容器内。上传组件待文件接口明确后另做。
 
@@ -98,7 +98,7 @@ pnpm lint
 
 ## 前端验收记录
 
-本次核查保留已有表单、五个表单示例和四组配套控件；修改范围为[表单核心](../../packages/ui/form/core/form.ts)、[表单测试](../../packages/ui/tests/form.test.ts)及直接相关文档，未修改 B 的实现、根依赖或锁文件。
+本次核查保留已有表单、五个表单示例和四组配套控件；修改范围为[表单核心](../../packages/ui/src/form/core/form.ts)、[表单测试](../../packages/ui/tests/form.test.ts)及直接相关文档，未修改 B 的实现、根依赖或锁文件。
 
 ### 补齐的异步边界
 
@@ -120,7 +120,7 @@ pnpm lint
 
 根测试未通过项是[动态发现测试](../prism-host/tests/discovery.test.ts)：在线恢复场景期望 `/desk/home?x=1`，实际 `/?x=1`。此次没有修改宿主逻辑，不宣称全仓测试通过。
 
-全仓格式差异位于[宿主偏好](../prism-host/src/preferences.ts)、[组件库包配置](../prism-library/package.json)、[工作台入口](../prism-workbench/src/main.ts)、[Mock 控件数据](../../packages/mock/controls.ts)、[共享面板](../../packages/ui/foundation/panel.ts)和[Vite 环境读取](../../settings/vite/src/env.ts)。它们不属于本次 A 修改，未顺带格式化。
+当时的全仓格式差异位于[宿主偏好](../prism-host/src/stores/preferences.ts)、[组件库包配置](../prism-library/package.json)、[工作台入口](../prism-workbench/src/main.ts)、[Mock 控件数据](../../packages/mock/src/controls.ts)、旧共享面板（现已移除）和[Vite 环境读取](../../settings/vite/src/env.ts)。它们不属于本次 A 修改，未顺带格式化。
 
 ### 浏览器走查
 

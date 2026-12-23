@@ -1,0 +1,33 @@
+.pa-page {
+    h1,
+    p,
+    dl,
+    dd {
+        margin: 0;
+    }
+
+    h1 {
+        font-size: var(--m-font-heading);
+    }
+
+    dt,
+    p {
+        color: var(--m-secondary);
+        font-size: var(--m-font-sm);
+    }
+
+    dt + dd {
+        font-weight: var(--m-weight-semibold);
+        font-size: var(--m-font-title);
+    }
+}
+
+.pa-heading p {
+    margin-top: 3px;
+}
+
+.pa-page .pa-note {
+    flex-wrap: wrap;
+    font-size: var(--m-font-xs);
+    color: var(--m-secondary);
+}

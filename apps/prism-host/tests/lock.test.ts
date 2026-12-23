@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { clearNotifications, loadNotifications, saveNotifications } from '@prism/mock';
-import { createScreenLock, matchesScreenLock } from '../src/components/screenLock';
+import { createScreenLock, matchesScreenLock } from '../src/session/screen-lock';
 
 test('相同临时密码每次锁屏生成不同记录，刷新只需保留记录即可校验原始输入', async () => {
     const password = ' 临时口令 42 ';

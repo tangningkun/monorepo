@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { SysUiCheckbox, useI18n } from '@prism/ui';
+import { Checkbox as ACheckbox } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const { locale } = useI18n();
 const isEmailEnabled = ref(true);
@@ -15,9 +16,9 @@ const areAllEnabled = computed({
 </script>
 
 <template>
-    <sys-ui-checkbox v-model="areAllEnabled" :indeterminate="isEmailEnabled !== isSmsEnabled">
+    <a-checkbox v-model:checked="areAllEnabled" :indeterminate="isEmailEnabled !== isSmsEnabled">
         {{ locale === 'en' ? 'Select all' : '全选' }}
-    </sys-ui-checkbox>
-    <sys-ui-checkbox v-model="isEmailEnabled">{{ locale === 'en' ? 'Email' : '邮件' }}</sys-ui-checkbox>
-    <sys-ui-checkbox v-model="isSmsEnabled">{{ locale === 'en' ? 'SMS' : '短信' }}</sys-ui-checkbox>
+    </a-checkbox>
+    <a-checkbox v-model:checked="isEmailEnabled">{{ locale === 'en' ? 'Email' : '邮件' }}</a-checkbox>
+    <a-checkbox v-model:checked="isSmsEnabled">{{ locale === 'en' ? 'SMS' : '短信' }}</a-checkbox>
 </template>

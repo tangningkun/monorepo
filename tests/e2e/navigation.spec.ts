@@ -1,0 +1,228 @@
+import { expect, test } from '@playwright/test';
+
+const LIBRARY_URL = 'http://127.0.0.1:5374';
+
+test('嵌套对话框仅在顶层循环焦点，逐层 Esc 还原触发器，缓存停用关闭两层', async ({ page }) => {
+    await page.goto(`${LIBRARY_URL}/form`);
+    await expect(page.locator('#form-grid-demo tbody')).toBeVisible();
+    await page.locator('.library-nav a[href="/dialog"]').click();
+    const trigger = page.locator('#dialog-nested-demo').getByRole('button', { name: '阅读偏好' });
+    await trigger.press('Enter');
+    const outer = page.getByRole('dialog', { name: '阅读偏好' });
+    await expect(outer.getByRole('switch')).toBeFocused();
+    const help = outer.getByRole('button', { name: '了解详情' });
+    await page.keyboard.press('Tab');
+    await expect(help).toBeFocused();
+    await page.keyboard.press('Enter');
+    const inner = page.getByRole('dialog', { name: '离线阅读' });
+    const acknowledge = inner.getByRole('button', { name: '知道了' });
+    await expect(acknowledge).toBeFocused();
+    for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+        await page.keyboard.press(key);
+        await expect(inner.locator(':focus')).toHaveCount(1);
+    }
+    await page.keyboard.press('Escape');
+    await expect(inner).toBeHidden();
+    await expect(help).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(outer).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.press('Enter');
+    await expect(outer.getByRole('switch')).toBeFocused();
+    await help.press('Enter');
+    await expect(acknowledge).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(help).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(acknowledge).toBeFocused();
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.goForward();
+    await expect(trigger).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('表格内的表单键盘校验、取消还原原行，停用后不保留编辑弹窗', async ({ page }) => {
+    await page.goto(`${LIBRARY_URL}/dialog`);
+    await expect(page.locator('#dialog-nested-demo .example-preview button')).toBeVisible();
+    await page.locator('.library-nav a[href="/form"]').click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const row = page.locator('#form-grid-demo tbody tr').filter({ hasText: 'Sprint 1' }).first();
+    const edit = row.getByRole('button', { name: '编辑' });
+    await edit.press('Enter');
+    const dialog = page.getByRole('dialog');
+    const name = dialog.getByRole('textbox', { name: /任务名称/ });
+    await expect(name).toBeFocused();
+    await name.clear();
+    await dialog.getByRole('button', { name: '保存' }).press('Enter');
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    await expect(name).toBeFocused();
+    await name.fill('不应保存');
+    await dialog.getByRole('button', { name: '取消' }).press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(edit).toBeFocused();
+    await edit.press('Enter');
+    await expect(name).toHaveValue('Sprint 1');
+    await page.goBack();
+    await expect(dialog).toHaveCount(0);
+    await page.goForward();
+    await expect(edit).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+});
+
+test('确认中切页会取消计时，返回后不再写入副本或恢复遮罩', async ({ page }) => {
+    await page.goto(`${LIBRARY_URL}/dialog`);
+    await expect(page.locator('#dialog-nested-demo .example-preview button')).toBeVisible();
+    await page.locator('.library-nav a[href="/confirm-dialog"]').click();
+    const demo = page.locator('#confirm-dialog-abort-demo');
+    await demo.getByRole('button', { name: '复制文件夹' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '复制', exact: true }).click();
+    await expect(page.getByRole('dialog').getByRole('status')).toContainText('复制中');
+    await page.goBack();
+    await expect(page.locator('#dialog-nested-demo')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.goForward();
+    await expect(demo.locator('output')).toHaveText(/已停止复制。\s*已完成的副本：\s*0/);
+    await expect(page.locator('.ant-modal-mask:visible')).toHaveCount(0);
+});
+
+test('库存切换保护草稿，弹窗保存失败保留输入并支持 Esc 取消', async ({ page }) => {
+    await page.goto(`${LIBRARY_URL}/data-grid`);
+    const grid = page.locator('#data-grid-edit-demo');
+    const mode = grid.getByRole('combobox', { name: '编辑模式' });
+    const popup = page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '弹窗' });
+    const edit = grid.locator('tbody tr').filter({ hasText: 'KB-012' }).getByRole('button', { name: '编辑' });
+    await edit.click();
+    const draft = grid.locator('tbody input[type="text"]').first();
+    await draft.fill('KB-099');
+    await mode.press('ArrowDown');
+    await popup.click();
+    const confirm = page.getByRole('dialog', { name: '切换编辑模式' });
+    await confirm.getByRole('button', { name: '继续编辑' }).press('Enter');
+    await expect(mode).toBeFocused();
+    await expect(draft).toHaveValue('KB-099');
+    await mode.press('ArrowDown');
+    await popup.click();
+    await confirm.getByRole('button', { name: '放弃并切换' }).click();
+    await expect(confirm).toBeHidden();
+    await edit.press('Enter');
+    const dialog = page.getByRole('dialog');
+    const sku = dialog.getByRole('textbox', { name: '货号' });
+    await expect(sku).toBeFocused();
+    await sku.fill('wrong');
+    await dialog.getByRole('button', { name: '保存' }).press('Enter');
+    await expect(sku).toBeFocused();
+    await expect(sku).toHaveValue('wrong');
+    await expect(dialog.getByRole('alert')).toContainText('KB-012');
+    await sku.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(edit).toBeFocused();
+    await expect(grid.locator('output')).toContainText('KB-012 × 36');
+    await edit.press('Enter');
+    await sku.fill('invalid');
+    await dialog.getByRole('button', { name: '保存' }).click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await sku.fill('KB-099');
+    await dialog.getByRole('button', { name: '保存' }).press('Enter');
+    await expect(dialog).toBeHidden();
+    await expect(grid.locator('output')).toContainText('KB-099 × 36');
+
+    await mode.press('ArrowDown');
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').getByText('批量').click();
+    const updated = grid.locator('tbody tr').filter({ hasText: 'KB-099' });
+    await updated.getByRole('button', { name: '编辑' }).click();
+    await draft.fill('KB-098');
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 60_000));
+    const save = grid.getByRole('button', { name: /保存 \(1\)$/ });
+    await save.press('Enter');
+    await expect(mode).toBeDisabled();
+    await expect(grid.locator('output')).toContainText('KB-099 × 36');
+    await page.clock.runFor(300);
+    await save.press('Enter');
+    await mode.press('ArrowDown');
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+    await expect(grid.locator('output')).toContainText('KB-099 × 36');
+    await page.clock.runFor(300);
+    await expect(grid.locator('output')).toContainText('KB-098 × 36');
+    await expect(mode).toBeEnabled();
+});
+
+test('页内分区跳过禁用页签，面包屑返回筛选结果且不增加历史记录', async ({ page }) => {
+    await page.goto(`${LIBRARY_URL}/tabs`);
+    const profile = page.getByRole('group', { name: '成员详情分区' });
+    const details = profile.getByRole('tab', { name: '基本资料' });
+    const notifications = profile.getByRole('tab', { name: '通知设置' });
+    await details.press('ArrowRight');
+    await expect(notifications).toBeFocused();
+    await page.keyboard.press('Enter');
+    await profile.getByRole('checkbox', { name: '通过邮件接收每周摘要' }).check();
+    await details.click();
+    await expect(profile.getByRole('status')).toContainText('已订阅');
+    await expect(page).toHaveURL(`${LIBRARY_URL}/tabs`);
+
+    await page.getByRole('navigation', { name: '组件导航' }).locator('a[href="/breadcrumb"]').click();
+    const members = page.getByRole('group', { name: '返回筛选结果' });
+    const filter = members.getByRole('textbox', { name: '筛选成员' });
+    await filter.fill('PM');
+    await members.getByRole('button', { name: '林溪 · PM' }).click();
+    await expect(members).toContainText('lin@example.com');
+    await members
+        .getByRole('navigation', { name: '成员路径' })
+        .getByRole('button', { name: '成员列表' })
+        .press('Enter');
+    await expect(filter).toHaveValue('PM');
+    await expect(members.getByRole('button', { name: /· UX/ })).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(`${LIBRARY_URL}/tabs`);
+    await expect(profile.getByRole('status')).toContainText('已订阅');
+});
+
+test('窄屏局部菜单与文件提示支持 Esc，缓存返回只保留已完成的操作', async ({ page }) => {
+    await page.goto(`${LIBRARY_URL}/tooltip`);
+    const file = page.getByRole('group', { name: '查看完整文件名' });
+    const filename = file.getByRole('button', { name: '完整文件名' });
+    await expect(filename).toBeVisible();
+    await page.getByRole('navigation', { name: '组件导航' }).locator('a[href="/dropdown"]').click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const row = page.getByRole('group', { name: '任务行操作' });
+    const actions = row.getByRole('button', { name: '任务操作' });
+    const complete = row.getByRole('menuitem', { name: '标记完成' });
+    await actions.press('Enter');
+    await expect(complete).toBeFocused();
+    await expect(row.getByRole('menuitem', { name: '归档任务' })).toBeDisabled();
+    await page.keyboard.press('ArrowDown');
+    await expect(row.getByRole('menuitem', { name: '置顶任务' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(actions).toBeFocused();
+    await expect(row.getByRole('menu')).toBeHidden();
+    await actions.press('Enter');
+    await expect(complete).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(row).toContainText('已完成');
+    await expect(actions).toHaveAttribute('aria-expanded', 'false');
+    await expect(actions).toBeFocused();
+    await expect(row.getByRole('menu')).toBeHidden();
+    await actions.press('Enter');
+    await expect(row.getByRole('menuitem', { name: '归档任务' })).toBeEnabled();
+
+    await page.goBack();
+    await filename.scrollIntoViewIfNeeded();
+    await filename.press('Enter');
+    const hint = file.getByRole('tooltip');
+    await expect(hint).toContainText('v3.12.4.pdf');
+    await expect(hint).toBeInViewport({ ratio: 0.99 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.keyboard.press('Escape');
+    await expect(hint).toBeHidden();
+    await expect(filename).toBeFocused();
+    await filename.press('Enter');
+    await expect(hint).toBeVisible();
+    await page.goForward();
+    await expect(row).toContainText('已完成');
+    await expect(actions).toHaveAttribute('aria-expanded', 'false');
+    await expect(row.getByRole('menu')).toBeHidden();
+    await page.goBack();
+    await expect(filename).toHaveAttribute('aria-expanded', 'false');
+    await expect(hint).toBeHidden();
+});

@@ -1,17 +1,16 @@
+import { trafficKey } from '@prism/domain/vue';
 import { createMicroApp } from '@prism/micro';
-import { createPageRouter } from '@prism/micro/router';
-import './style.scss';
+import { trafficHistory } from '@prism/mock';
+import './styles/index.scss';
 import App from './app.vue';
-import { analytics } from './catalog';
-import { messages } from './messages';
+import { messages } from './locales';
+import { createAppRouter } from '@/router';
 
 createMicroApp(
     App,
     (app, context) => {
-        const router = createPageRouter(context, analytics, {
-            overview: () => import('./overview.vue'),
-            reports: () => import('./reports.vue'),
-        });
+        app.provide(trafficKey, trafficHistory);
+        const router = createAppRouter(context);
         app.use(router);
         return router.dispose;
     },

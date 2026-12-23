@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { Button as AButton, Popover as APopover, Empty as AEmpty } from 'ant-design-vue';
 import { computed } from 'vue';
 import { storeToRefs } from '@prism/stores';
-import { useI18n, useLocalizedTitle, SysUiEmpty, SysUiIcon, SysUiPopover } from '@prism/ui';
+import { useI18n, useLocalizedTitle, PrismIcon } from '@prism/ui';
+import { useMenuPopover } from '@/composables/use-menu-popover';
 import { useNotificationStore } from '@/stores/notifications';
 
+const { isMenuOpen, menuTriggerRef, getMenuContainer, handleMenuBlur, handleMenuEscape } = useMenuPopover();
 const { t, locale } = useI18n();
 const getLocalizedTitle = useLocalizedTitle();
 const props = defineProps<{ timeZone: string }>();
@@ -25,57 +28,86 @@ const notificationTimeFormatter = computed(
 </script>
 
 <template>
-    <sys-ui-popover class="notification-center" :label="notificationLabel">
-        <template #trigger>
-            <sys-ui-icon name="bell" />
-            <span v-if="unreadCount" aria-hidden="true" class="bell-dot"></span>
-        </template>
-        <div class="notice-heading">
-            <strong>{{ t('notifications.title') }}</strong>
-            <button type="button" :disabled="!unreadCount" @click="markNotificationsRead()">
-                {{ t('notifications.markAll') }}
-            </button>
-            <button type="button" :disabled="!notifications.length" @click="removeNotifications()">
-                {{ t('notifications.clear') }}
-            </button>
-        </div>
-        <ul v-if="notifications.length" class="notice-list">
-            <li v-for="item in notifications" :key="item.id" :class="{ unread: !item.read }">
-                <div class="notice-content">
-                    <span>{{ getLocalizedTitle(item) }}</span>
-                    <time :datetime="new Date(item.createdAt).toISOString()" :title="timeZone">{{
-                        notificationTimeFormatter.format(item.createdAt)
-                    }}</time>
-                </div>
-                <button
-                    v-if="!item.read"
-                    type="button"
-                    class="m-icon-button"
-                    :title="t('notifications.mark')"
-                    :aria-label="t('notifications.mark')"
-                    @click="markNotificationsRead(item.id)"
-                >
-                    <sys-ui-icon name="check" />
-                </button>
-                <button
-                    type="button"
-                    class="m-icon-button remove"
-                    :title="t('notifications.remove')"
-                    :aria-label="t('notifications.remove')"
-                    @click="removeNotifications(item.id)"
-                >
-                    <sys-ui-icon name="trash" />
-                </button>
-            </li>
-        </ul>
-        <sys-ui-empty v-else compact :description="t('notifications.empty')">
-            <template #image><sys-ui-icon name="bell" size="xl" /></template>
-        </sys-ui-empty>
-    </sys-ui-popover>
+    <div class="notification-center relative" @focusout="handleMenuBlur" @keydown.esc="handleMenuEscape">
+        <a-popover
+            v-model:open="isMenuOpen"
+            trigger="click"
+            placement="bottomRight"
+            destroy-tooltip-on-hide
+            :get-popup-container="getMenuContainer"
+            :overlay-inner-style="{ padding: 0 }"
+        >
+            <a-button
+                ref="menuTriggerRef"
+                type="text"
+                class="m-icon-button"
+                :title="notificationLabel"
+                :aria-label="notificationLabel"
+                :aria-expanded="isMenuOpen"
+            >
+                <prism-icon name="bell" />
+                <span v-if="unreadCount" aria-hidden="true" class="bell-dot"></span>
+            </a-button>
+            <template #content>
+                <div class="notification-center-panel">
+                    <div class="notice-heading flex flex-wrap items-center gap-2.5">
+                        <strong>{{ t('notifications.title') }}</strong>
+                        <a-button type="text" :disabled="!unreadCount" @click="markNotificationsRead()">
+                            {{ t('notifications.markAll') }}
+                        </a-button>
+                        <a-button type="text" :disabled="!notifications.length" @click="removeNotifications()">
+                            {{ t('notifications.clear') }}
+                        </a-button>
+                    </div>
+                    <ul v-if="notifications.length" class="notice-list">
+                        <li
+                            v-for="item in notifications"
+                            :key="item.id"
+                            class="flex items-center"
+                            :class="{ unread: !item.read }"
+                        >
+                            <div class="notice-content min-w-0 flex-1">
+                                <span>{{ getLocalizedTitle(item) }}</span>
+                                <time :datetime="new Date(item.createdAt).toISOString()" :title="timeZone">{{
+                                    notificationTimeFormatter.format(item.createdAt)
+                                }}</time>
+                            </div>
+                            <a-button
+                                v-if="!item.read"
+                                type="text"
+                                class="m-icon-button"
+                                :title="t('notifications.mark')"
+                                :aria-label="t('notifications.mark')"
+                                @click="markNotificationsRead(item.id)"
+                            >
+                                <prism-icon name="check" />
+                            </a-button>
+                            <a-button
+                                type="text"
+                                class="m-icon-button remove"
+                                :title="t('notifications.remove')"
+                                :aria-label="t('notifications.remove')"
+                                @click="removeNotifications(item.id)"
+                            >
+                                <prism-icon name="trash" />
+                            </a-button>
+                        </li>
+                    </ul>
+                    <a-empty
+                        v-else
+                        :image-style="{ height: 'auto' }"
+                        class="py-4"
+                        :description="t('notifications.empty')"
+                    >
+                        <template #image><prism-icon name="bell" size="xl" /></template>
+                    </a-empty></div
+            ></template>
+        </a-popover>
+    </div>
 </template>
 
 <style scoped lang="scss">
-.notification-center :deep(.m-popover-panel) {
+.notification-center-panel {
     width: 368px;
     padding: 0;
     max-height: calc(100dvh - 80px);
@@ -95,15 +127,7 @@ const notificationTimeFormatter = computed(
     pointer-events: none;
 }
 
-.notice-heading,
-.notice-list li {
-    display: flex;
-    align-items: center;
-}
-
 .notice-heading {
-    flex-wrap: wrap;
-    gap: 10px;
     padding: 12px 16px;
     border-bottom: 1px solid var(--m-line);
 }
@@ -113,12 +137,14 @@ const notificationTimeFormatter = computed(
     font-size: var(--m-font-lg);
 }
 
-.notice-heading button {
+.notice-heading .ant-btn {
+    height: auto;
+    padding: 0;
     color: var(--m-primary);
     font-size: var(--m-font-sm);
 }
 
-.notice-heading button:hover:not(:disabled) {
+.notice-heading .ant-btn:hover:not(:disabled) {
     text-decoration: underline;
 }
 
@@ -151,8 +177,6 @@ const notificationTimeFormatter = computed(
 }
 
 .notice-content {
-    flex: 1;
-    min-width: 0;
     overflow-wrap: anywhere;
     white-space: normal;
 }
@@ -169,12 +193,12 @@ const notificationTimeFormatter = computed(
     font-size: var(--m-font-xs);
 }
 
-.remove:hover {
+.ant-btn.remove:hover:not(:disabled) {
     color: var(--m-negative);
 }
 
 @media (width <= 480px) {
-    .notification-center :deep(.m-popover-panel) {
+    .notification-center-panel {
         width: calc(100vw - 24px);
     }
 }

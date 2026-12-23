@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { createApp } from 'vue';
 import { createSession } from '@prism/auth';
-import { loadTasks, saveTasks } from '@prism/mock';
+import { loadNotifications, loadTasks, saveNotifications, saveTasks } from '@prism/mock';
 import { installStores } from '@prism/stores';
 import type { ShellPage } from '../src/modules/registry';
 import { returnPath } from '../src/router/auth';
@@ -12,10 +12,11 @@ import { syncAccountCache, watchAccountCache } from '../src/session/cache';
 import { httpSession } from '../src/session/configuration';
 import { createDemoApi, demoAccount } from '../src/session/demo';
 import { useAppStore } from '../src/stores/app';
-import { useNotificationStore } from '../src/stores/notifications';
+import { notificationSourceKey, useNotificationStore } from '../src/stores/notifications';
 import { usePreferencesStore } from '../src/stores/preferences';
 import { useTabsStore } from '../src/stores/tabs';
 
+/** 用独立内存映射记录缓存读写，测试结束时恢复原来的浏览器存储。 */
 function mockStorage(t: TestContext, name: 'localStorage' | 'sessionStorage' = 'sessionStorage') {
     const original = Object.getOwnPropertyDescriptor(globalThis, name);
     const storage = new Map<string, string>();
@@ -37,8 +38,10 @@ function mockStorage(t: TestContext, name: 'localStorage' | 'sessionStorage' = '
     return storage;
 }
 
+/** 每个测试使用独立应用和显式通知源，结束时释放 Pinia 作用域。 */
 function createTestStores(t: TestContext) {
-    const stores = installStores(createApp({}));
+    const app = createApp({}).provide(notificationSourceKey, { load: loadNotifications, save: saveNotifications });
+    const stores = installStores(app);
     t.after(stores.dispose);
     return stores;
 }

@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { Button as AButton, Popover as APopover, Modal as AModal } from 'ant-design-vue';
 import { computed, ref } from 'vue';
 import { usePermission } from '@prism/auth';
-import { useI18n, SysUiConfirmDialog, SysUiDialog, SysUiIcon, SysUiPopover, SysUiUserAvatar } from '@prism/ui';
+import { useI18n, PrismIcon, PrismUserAvatar } from '@prism/ui';
+import { useMenuPopover } from '@/composables/use-menu-popover';
 import NotificationCenter from './notification-center.vue';
 import ScreenLock from './screen-lock.vue';
 
+const { isMenuOpen, menuTriggerRef, getMenuContainer, handleMenuBlur, handleMenuEscape, handleMenuAction } =
+    useMenuPopover();
 const { t } = useI18n();
 const props = defineProps<{ timeZone: string; locked: boolean }>();
 const emit = defineEmits<{ 'update:locked': [locked: boolean]; logout: []; settings: [] }>();
@@ -14,7 +18,6 @@ const isLogoutDialogOpen = ref(false);
 const lockLabel = computed(() => t('lock.action'));
 const logoutLabel = computed(() => t('account.logout'));
 const profileLabel = computed(() => t('account.profile'));
-const closeLabel = computed(() => t('ui.closeDialog'));
 const { snapshot } = usePermission();
 const roleLabel = computed(() =>
     snapshot.value?.roles.map((role) => (role === 'admin' ? t('account.admin') : role)).join(', '),
@@ -42,22 +45,20 @@ const accountMenuItems = computed(
         ] as const,
 );
 
-function handleAccountAction(action: () => void, closeMenu: () => void) {
-    closeMenu();
-    action();
-}
-
+/** 仅在未锁屏时打开锁屏设置，避免快捷键重复拉起对话框。 */
 function openLockDialog() {
     if (!props.locked) {
         isLockDialogOpen.value = true;
     }
 }
 
+/** 关闭锁屏设置，并将新的锁定状态同步给宿主。 */
 function handleLockChange(isLocked: boolean) {
     isLockDialogOpen.value = false;
     emit('update:locked', isLocked);
 }
 
+/** 收起锁屏设置并打开退出确认框，不改变当前锁定状态。 */
 function openLogoutDialog() {
     isLockDialogOpen.value = false;
     isLogoutDialogOpen.value = true;
@@ -65,6 +66,7 @@ function openLogoutDialog() {
 
 /** 所有退出入口共用确认流程，宿主完成会话清理后才移除锁屏遮罩。 */
 function handleLogoutConfirm() {
+    isLogoutDialogOpen.value = false;
     emit('logout');
 }
 
@@ -72,51 +74,76 @@ defineExpose({ openLock: openLockDialog, openLogout: openLogoutDialog });
 </script>
 
 <template>
-    <div class="account-tools">
+    <div class="account-tools flex flex-none items-center">
         <notification-center :time-zone="resolvedTimeZone" />
-        <button
-            type="button"
+        <a-button
+            type="text"
             class="m-icon-button desktop-action"
             :title="lockLabel"
             :aria-label="lockLabel"
             @click="openLockDialog"
         >
-            <sys-ui-icon name="lock" />
-        </button>
-        <button
-            type="button"
+            <prism-icon name="lock" />
+        </a-button>
+        <a-button
+            type="text"
             class="m-icon-button desktop-action"
             :title="logoutLabel"
             :aria-label="logoutLabel"
             @click="openLogoutDialog"
         >
-            <sys-ui-icon name="logout" />
-        </button>
-        <sys-ui-popover class="account-menu" :label="t('account.menu')">
-            <template #trigger>
-                <sys-ui-user-avatar />
-                <span class="online-dot" aria-hidden="true"></span>
-            </template>
-            <template #default="{ close }">
-                <div class="identity">
-                    <strong>{{ snapshot?.user.displayName }}</strong>
-                    <span>{{ roleLabel }}</span>
-                </div>
-                <button
-                    v-for="item in accountMenuItems"
-                    :key="item.icon"
-                    type="button"
-                    class="menu-item"
-                    :class="{ danger: item.icon === 'logout' }"
-                    @click="handleAccountAction(item.action, close)"
+            <prism-icon name="logout" />
+        </a-button>
+        <div class="account-menu relative" @focusout="handleMenuBlur" @keydown.esc="handleMenuEscape">
+            <a-popover
+                v-model:open="isMenuOpen"
+                trigger="click"
+                placement="bottomRight"
+                destroy-tooltip-on-hide
+                :get-popup-container="getMenuContainer"
+                :overlay-inner-style="{ padding: 0 }"
+            >
+                <a-button
+                    ref="menuTriggerRef"
+                    type="text"
+                    class="m-icon-button"
+                    :title="t('account.menu')"
+                    :aria-label="t('account.menu')"
+                    :aria-expanded="isMenuOpen"
                 >
-                    <sys-ui-icon :name="item.icon" />{{ item.label }}
-                </button>
-            </template>
-        </sys-ui-popover>
-        <sys-ui-dialog v-model:open="isProfileOpen" :title="profileLabel" :close-label="closeLabel" :width="380">
-            <div class="profile">
-                <sys-ui-user-avatar />
+                    <prism-user-avatar />
+                    <span class="online-dot" aria-hidden="true"></span>
+                </a-button>
+                <template #content>
+                    <div class="account-menu-panel">
+                        <div class="identity grid gap-0.5">
+                            <strong>{{ snapshot?.user.displayName }}</strong>
+                            <span>{{ roleLabel }}</span>
+                        </div>
+                        <a-button
+                            v-for="item in accountMenuItems"
+                            :key="item.icon"
+                            type="text"
+                            class="menu-item"
+                            :class="{ danger: item.icon === 'logout' }"
+                            @click="handleMenuAction(item.action)"
+                        >
+                            <prism-icon :name="item.icon" />{{ item.label }}
+                        </a-button>
+                    </div>
+                </template>
+            </a-popover>
+        </div>
+        <a-modal
+            v-model:open="isProfileOpen"
+            centered
+            destroy-on-close
+            :footer="null"
+            :title="profileLabel"
+            :width="380"
+        >
+            <div class="profile grid justify-items-center">
+                <prism-user-avatar />
                 <dl>
                     <dt>{{ t('account.name') }}</dt>
                     <dd>{{ snapshot?.user.displayName }}</dd>
@@ -128,7 +155,7 @@ defineExpose({ openLock: openLockDialog, openLogout: openLogoutDialog });
                     <dd>{{ resolvedTimeZone }}</dd>
                 </dl>
             </div>
-        </sys-ui-dialog>
+        </a-modal>
         <screen-lock
             v-if="isLockDialogOpen || locked"
             :time-zone="resolvedTimeZone"
@@ -137,28 +164,31 @@ defineExpose({ openLock: openLockDialog, openLogout: openLogoutDialog });
             @update:locked="handleLockChange"
             @logout="openLogoutDialog"
         />
-        <sys-ui-confirm-dialog
+        <!-- 原生锁屏位于浏览器顶层，退出确认必须挂载在其内部。 -->
+        <a-modal
             v-model:open="isLogoutDialogOpen"
+            centered
+            destroy-on-close
+            :width="416"
+            :get-container="locked ? 'dialog.privacy-mask[open]' : undefined"
             :title="logoutLabel"
-            :message="t('account.confirmLogout')"
-            :confirm-text="logoutLabel"
-            :cancel-text="t('ui.cancel')"
-            :close-label="closeLabel"
-            @confirm="handleLogoutConfirm"
-        />
+        >
+            {{ t('account.confirmLogout') }}
+            <template #footer>
+                <a-button autofocus @click="isLogoutDialogOpen = false">{{ t('ui.cancel') }}</a-button>
+                <a-button type="primary" danger @click="handleLogoutConfirm">{{ logoutLabel }}</a-button>
+            </template>
+        </a-modal>
     </div>
 </template>
 
 <style scoped lang="scss">
 .account-tools {
-    display: flex;
-    align-items: center;
-    flex: none;
     gap: inherit;
     white-space: normal;
 }
 
-.account-menu :deep(.m-icon-button) {
+.account-menu .m-icon-button {
     position: relative;
     border-radius: 50%;
 }
@@ -174,7 +204,7 @@ defineExpose({ openLock: openLockDialog, openLogout: openLogoutDialog });
     background: var(--m-teal);
 }
 
-.account-menu :deep(.m-popover-panel) {
+.account-menu-panel {
     width: min(218px, calc(100vw - 32px));
     max-height: calc(100dvh - 80px);
     overflow: auto;
@@ -182,8 +212,6 @@ defineExpose({ openLock: openLockDialog, openLogout: openLogoutDialog });
 }
 
 .identity {
-    display: grid;
-    gap: 2px;
     padding: 8px 12px 12px;
     border-bottom: 1px solid var(--m-line);
     margin-bottom: 4px;
@@ -196,6 +224,9 @@ defineExpose({ openLock: openLockDialog, openLogout: openLogoutDialog });
 }
 
 .menu-item {
+    height: auto;
+    white-space: normal;
+    text-align: start;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -215,8 +246,6 @@ defineExpose({ openLock: openLockDialog, openLogout: openLogoutDialog });
 }
 
 .profile {
-    display: grid;
-    justify-items: center;
     gap: 18px;
 }
 
@@ -239,7 +268,7 @@ defineExpose({ openLock: openLockDialog, openLogout: openLogoutDialog });
 }
 
 @media (width <= 980px) {
-    .desktop-action {
+    .m-icon-button.desktop-action {
         display: none;
     }
 }

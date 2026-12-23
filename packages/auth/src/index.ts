@@ -14,6 +14,7 @@ interface SessionEvents {
 
 const aborted = { kind: 'aborted' } as const;
 
+/** 创建会话状态与权限订阅源；调用 restore 开始恢复，销毁时用 dispose 取消当前作用域的请求。 */
 export function createSession(api: SessionApi | undefined, events: SessionEvents = {}) {
     const phase = ref<Phase>(api ? 'restoring' : 'unconfigured');
     const value = shallowRef<SessionView | null>(null);
@@ -30,6 +31,7 @@ export function createSession(api: SessionApi | undefined, events: SessionEvents
     let refreshing: Promise<void> | undefined;
     let logout: Promise<void> | undefined;
 
+    /** 先切换请求作用域并清除可复用的任务，再取消旧作用域中的请求。 */
     function cancelScope() {
         const previous = scope;
         scope = new AbortController();
@@ -37,17 +39,20 @@ export function createSession(api: SessionApi | undefined, events: SessionEvents
         previous.abort();
     }
 
+    /** 发布冻结的会话快照并更新登录状态，传入 null 时切换为匿名状态。 */
     function publish(view: SessionView | null) {
         value.value = view && freezeSession(view);
         phase.value = view ? 'authenticated' : 'anonymous';
     }
 
+    /** 取消旧请求并清空会话，再通知宿主是登录过期还是主动退出。 */
     function end(reason: 'expired' | 'logout') {
         cancelScope();
         publish(null);
         events.onEnd?.(reason);
     }
 
+    /** 恢复期间共用一次会话查询，未认证时转为匿名，其他错误标记为恢复失败。 */
     function restore() {
         if (!api || phase.value !== 'restoring') {
             return Promise.resolve();
@@ -72,6 +77,7 @@ export function createSession(api: SessionApi | undefined, events: SessionEvents
         return restoring;
     }
 
+    /** 仅在上次恢复失败时重建恢复任务，已有的恢复请求仍可复用。 */
     function retry() {
         if (phase.value === 'failed') {
             restoring = undefined;
@@ -80,6 +86,7 @@ export function createSession(api: SessionApi | undefined, events: SessionEvents
         return restore();
     }
 
+    /** 仅在匿名且没有注销请求进行时发起登录；重复提交复用首次请求，取消后不发布结果。 */
     function signIn(input: Credentials, caller?: AbortSignal): Promise<void> {
         if (signingIn) {
             return signingIn;
@@ -138,6 +145,7 @@ export function createSession(api: SessionApi | undefined, events: SessionEvents
         }
     }
 
+    /** 合并并发的会话刷新；身份丢失或账号改变时结束会话，快照有变时取消旧请求。 */
     function refresh(): Promise<void> {
         if (!api || !value.value) {
             return Promise.resolve();
@@ -170,6 +178,7 @@ export function createSession(api: SessionApi | undefined, events: SessionEvents
         return request;
     }
 
+    /** 先结束本地会话再请求注销；除未认证外的注销错误仅记入 logoutFailed，不恢复登录。 */
     function signOut(): Promise<void> {
         if (logout) {
             return logout;

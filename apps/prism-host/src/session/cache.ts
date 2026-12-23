@@ -1,7 +1,7 @@
 import { watch } from 'vue';
 import type { Session } from '@prism/auth';
 import { clearNotifications, clearTasks } from '@prism/mock';
-import { screenLockKey } from '../components/screenLock';
+import { screenLockKey } from './screen-lock';
 import { favoritePagesKey, recentPagesKey } from '../router/home';
 import { tabsKey } from '../router/tabs';
 
@@ -30,6 +30,7 @@ export function syncAccountCache(id?: string, resetAccount?: () => void) {
     resetAccount?.();
 }
 
+/** 只在身份已确认或明确退出时切换缓存归属；返回停止监听的函数。 */
 export function watchAccountCache({ phase, snapshot }: Session, resetAccount: () => void) {
     return watch(
         () =>

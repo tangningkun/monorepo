@@ -39,7 +39,7 @@
 - [工作台](../prism-workbench/src/catalog.ts)：`home`（默认）、`schedule`、`hello`、`about`。
 - [数据看板](../prism-analytics/src/catalog.ts)：`overview`（默认）、`reports`。
 - [任务清单](../prism-tasks/src/catalog.ts)：`list`（默认）、`board`。以上三个应用通过 [PageShell](../../packages/micro/src/page-shell.vue) 在独立运行时按页面顺序显示导航，使用宿主导航桥时则隐藏本地导航。
-- [组件库](../prism-library/src/catalog.ts)提供 `controls`（默认）和 `icons` 两个直属页，21 个详情页归入 `basics`、`fields`、`feedback`、`data` 四组。分组不进入 URL，例如选择器是 `/library/select`，数据表格是 `/library/data-grid`。同一组件的多个场景共享详情页。
+- [组件库](../prism-library/src/catalog.ts)提供 `controls`（默认）和 `icons` 两个直属页，35 个详情页归入 `basics`、`fields`、`feedback`、`data`、`navigation`、`process` 六组。`templates` 组的 [8 个企业模板](./component-architecture.md#企业页面模板)各自拥有页面与懒加载器，如独立 `/template-crud` 对应宿主 `/library/template-crud`。分组不进入 URL，同一组件的多个场景仍共享详情页。模板与其他页面一样使用宿主授权目录，不接收组件详情的预览参数。
 
 [PageCatalog 与 pageSections](../../packages/micro/src/registration.ts) 约定：`pages` 中的 `id` 和静态相对 `path` 分别唯一，`defaultId` 指向已有页。`groups` 可选，组 ID 在组内列表唯一；页面用 `group` 引用组 ID，省略即直属。每个页面和组提供非空 `title`，可补 `titleEn`、`icon`、`order`。不支持动态参数或页面别名。直属页先显示，随后按组及组内页面的 `order` 升序排列，缺省 0，同序按声明位置，空组不显示。非法目录会使该来源本轮注册失败。
 
@@ -55,15 +55,16 @@ import { createPageRouter } from '@prism/micro/router';
 import { createWebHistory } from 'vue-router';
 import { workbench } from '../catalog';
 
+/** 每次挂载创建独立路由；测试可传入内存历史。 */
 export function createAppRouter(context: MicroContext, createHistory = createWebHistory) {
     return createPageRouter(
         context,
         workbench,
         {
-            home: () => import('@/pages/micro/home.vue'),
-            schedule: () => import('@/pages/micro/schedule.vue'),
-            hello: () => import('@/pages/micro/hello.vue'),
-            about: () => import('@/pages/micro/about.vue'),
+            home: () => import('@/pages/home/index.vue'),
+            schedule: () => import('@/pages/schedule/index.vue'),
+            hello: () => import('@/pages/hello/index.vue'),
+            about: () => import('@/pages/about/index.vue'),
         },
         createHistory,
     );
@@ -76,7 +77,7 @@ export function createAppRouter(context: MicroContext, createHistory = createWeb
 | 嵌入宿主，使用导航桥 | `createMemoryHistory()` | 父记录 `/library`，子记录 `icons`，完整地址 `/library/icons`；宿主渲染菜单 |
 | 无目录的单页模块 | 无需 Router | `createMicroApp(App)`，仅模块入口 |
 
-工厂返回带 `dispose()` 的 Router 实例。[每次挂载](../prism-workbench/src/main.ts)时新建实例，`app.use(router)` 后从 `setup` 返回 `router.dispose`，卸载时取消导航订阅并销毁历史监听。空子路径与模块内兜底都跳转到 `catalog.defaultId`。页面间使用 `<router-link :to="{ name: 'about' }">`，不硬编码部署目录。
+工厂返回带 `dispose()` 的 Router 实例。[每次挂载](../prism-workbench/src/main.ts)时新建实例，`app.use(router)` 后从 `setup` 返回 `router.dispose`，卸载时只释放一次导航订阅和历史监听，重复调用无操作。空子路径与模块内兜底都跳转到 `catalog.defaultId`。页面间使用 `<router-link :to="{ name: 'about' }">`，不硬编码部署目录。
 
 ## 一次点击只产生一条历史记录
 
@@ -92,7 +93,7 @@ interface PageNavigation {
 ```
 
 1. **首屏**：工厂在安装 Router 前从 `current()` 读取本模块已确认的深链，用内存历史的 `replace` 初始化，避免先渲染默认页。模块未激活时 `current()` 返回 `undefined`。
-2. **子页面发起跳转**：若目标尚未被宿主确认，子路由守卫调用 `navigate(to.fullPath)`，取消本次本地跳转。宿主只接受当前有效实例发起的、已授权的同模块页面路径，可带查询和锚点；默认 `push`，显式要求替换时 `replace`。跨模块使用 `host.openModule(name)`，目标也须在授权目录内。
+2. **子页面发起跳转**：若目标尚未被宿主确认，子路由守卫调用 `navigate(to.fullPath)`，取消本次本地跳转。宿主只接受当前有效实例发起的、已授权的同模块页面路径，可带查询和锚点；默认 `push`，显式调用 `host.navigation.navigate(fullPath, true)` 时才替换当前历史。跨模块使用 `host.openModule(name)`，目标也须在授权目录内。
 3. **宿主确认**：菜单、标签、搜索、子页请求和浏览器前进后退均由宿主处理。`subscribe` 通过 `afterEach` 只通知成功的同模块导航，子 Router 用 `replace` 同步已确认地址，不再回推。同模块正常换页不重挂载；旧实例在切换、撤权或卸载期间不能继续发起导航。
 
 ## 标签与页面缓存
@@ -100,7 +101,7 @@ interface PageNavigation {
 - Host 首页始终显示在标签栏首位。最近访问只记录已匹配的授权页面键（包括 Host 内置页），最多保留五项，从当前可用的授权目录生成链接，退出或切换账号时清除。
 - [标签 Store](../prism-host/src/stores/tabs.ts)在已登录且首轮探测完成后按授权目录恢复 `sessionStorage` 的 `prism:tabs`。匿名或首轮探测尚未完成时不写入；退出和会话过期同步清理内存标签及缓存。[恢复逻辑](../prism-host/src/router/tabs.ts)核对页面键和路径、去重，过滤失效、离线或无权项；标题、图标取当前目录。无有效记录时仅恢复授权目录中标记为 `pinned` 的页面。每页一个标签，查询或锚点变化只更新 `fullPath`。
 - 固定项不参与批量关闭，但离线或撤权时一样会被移除。关闭活动页时优先切到右邻，其次左邻，再回首页。授权目录变化时重新校验标签，已打开的标签不保证应用实例常驻。
-- [PageOutlet](../../packages/micro/src/page-outlet.vue) 为每个页面建立独立的 `KeepAlive`，按 `页面 ID:版本号` 区分。关闭或局部刷新通过 `invalidatePage` → `host.onInvalidate` 传递不含查询和锚点的公开绝对路径，仅更新目标页的版本，其他页的输入保留。单页应用只重建根视图。局部刷新不重建 Pinia，只有应用整体卸载时才释放本次 Store。
+- [PageOutlet](../../packages/micro/src/page-outlet.vue) 为每个页面建立独立的 `KeepAlive`，按 `页面 ID:版本号` 区分。不同 ID 即便共用一个视图也不共用草稿；同 ID 的查询串或锚点变化不重建实例。关闭或局部刷新通过 `invalidatePage` → `host.onInvalidate` 传递不含查询和锚点的公开绝对路径，仅更新目标页的版本，保留地址、历史和其他页的输入。单页应用只重建根视图。局部刷新不重建 Pinia，只有应用整体卸载时才释放本次 Store。
 - Host 用户管理不缓存账号列表或编辑草稿，离开时取消读取并卸载表单。局部刷新通过同一 `invalidatePage` 更新该 Host 视图的版本，重新读取列表，不重载整个宿主。旧页面键继续用于收藏、最近访问和标签，恢复时仍按当前授权目录校验。
 - 缓存仅在本次挂载内有效。跨应用、离线、当前模块注册信息或授权页面变化、会话结束时，宿主卸载原实例并销毁缓存。仅操作权限改变时，子应用通过会话订阅更新写入口和交互状态，操作执行前再次校验权限。
 
@@ -113,3 +114,5 @@ interface PageNavigation {
 [旧链接转换](./architecture.md#应用改名与旧链接)覆盖 `/workbench/controls`、`/workbench/icons` 及 `/app/mortal-sub-demo01` 下同名两页，分别迁往 `/library/controls`、`/library/icons`。恢复旧标签时，仅当原 `prism-workbench:controls` 或 `prism-workbench:icons` 与对应工作台路径一致才改为组件库键和路径，随后照常校验页面是否在线且获授权。
 
 回归时分别刷新独立子目录和宿主深链，试一次“运行信息 → 任务清单 → 后退 → 前进”，比较地址、标题和菜单。再在两个控件页分别输入内容，只刷新其一，核对另一页仍保留输入。部署和回滚要同步注册文件、HTML 与视图分包，见[发布步骤](./deployment.md#构建与发布)。
+
+新增模板可沿用[独立基址断言](../prism-workbench/tests/router.test.ts)、[宿主内存历史](../prism-host/tests/discovery.test.ts)和[浏览器工作区回归](../../tests/e2e/workspace.spec.ts)：按页名解析两种地址，确认前进后退保留查询与锚点，再验证仅刷新本页。跨应用切换由宿主挂载作用域退订并中止请求，不等子应用完成卸载；[生产切换回归](../../tests/e2e/production.perf.ts)验证迟到结果、订阅和旧根均已清理。

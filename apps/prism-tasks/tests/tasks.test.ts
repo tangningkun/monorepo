@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { shallowRef } from 'vue';
 import { createPermissions, taskActions, type SessionView } from '@prism/auth';
-import { loadTasks, taskStage, type Task } from '@prism/mock';
+import { taskStage, type Task } from '@prism/domain';
+import { loadTasks } from '@prism/mock';
 import { createTaskSession } from '@prism/mock/task-session';
-import { editTitle, filterTasks, visibleSelection, type TaskFilter } from '../src/model';
-import { createTaskCommands } from '../src/task-commands';
+import { editTitle, filterTasks, visibleSelection, type TaskFilter } from '../src/features/tasks/model';
+import { createTaskCommands } from '../src/features/tasks/commands';
 
 const today = '2026-05-10';
 const tasks: Task[] = [
@@ -25,6 +26,7 @@ const tasks: Task[] = [
 const all: TaskFilter = { search: '', stage: 'all', priority: 'all', due: 'all' };
 
 test('优先显示逾期和今日任务；中英文搜索、状态、优先级和日期条件取交集', () => {
+    /** 仅覆盖本轮筛选项，按页面展示次序返回任务 ID。 */
     const ids = (filter: Partial<TaskFilter>) =>
         filterTasks(tasks, { ...all, ...filter }, today).map((task) => task.id);
     assert.deepEqual(ids({}), [22, 31, 47, 10]);
@@ -39,8 +41,9 @@ test('只改日期时保留双语标题，主动改名后两种语言都显示�
     assert.deepEqual(editTitle(tasks[0], 'Review', ' New title '), { title: 'New title', titleEn: undefined });
 });
 
+/** 从固定快照创建会话，同一用例重挂载时可读取已保存的变更。 */
 function taskSession(t: TestContext) {
-    let value = JSON.stringify(tasks);
+    let value: string | null = JSON.stringify(tasks);
     const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
     Object.defineProperty(globalThis, 'sessionStorage', {
         configurable: true,
@@ -48,6 +51,9 @@ function taskSession(t: TestContext) {
             getItem: () => value,
             setItem: (_key: string, next: string) => {
                 value = next;
+            },
+            removeItem: () => {
+                value = null;
             },
         },
     });
@@ -81,6 +87,68 @@ test('看板迁移与批处理按可见 ID 更新同一会话，重新挂载仍�
 });
 
 const details = { title: '调整排期', priority: 'low' } as const;
+
+test('读取受阻时禁止写入，重新读取成功后沿用原有记录及编号', (t) => {
+    const original = taskSession(t).tasks.value;
+    const reads = t.mock.method(sessionStorage, 'getItem', () => {
+        throw new DOMException('Storage blocked', 'SecurityError');
+    });
+    const writes = t.mock.method(sessionStorage, 'setItem');
+    const session = createTaskSession();
+    const commands = createTaskCommands(session, () => true);
+    session.clearSaveFailure();
+    assert.equal(session.failure.value, 'load');
+    assert.deepEqual(session.tasks.value, []);
+    assert.equal(commands.add(details), false);
+    assert.equal(commands.remove([22]), false);
+    assert.equal(writes.mock.callCount(), 0);
+    reads.mock.restore();
+    session.retryLoad();
+    assert.equal(session.failure.value, undefined);
+    assert.deepEqual(session.tasks.value, original);
+    assert.equal(session.add({ ...details, done: false }), 48);
+    assert.equal(writes.mock.callCount(), 1);
+});
+
+test('损坏的任务快照清理受阻时禁止覆盖，重试成功后恢复初始样本', (t) => {
+    taskSession(t);
+    sessionStorage.setItem('mortal:mock:tasks', '{');
+    const removal = t.mock.method(sessionStorage, 'removeItem', () => {
+        throw new DOMException('Storage blocked', 'SecurityError');
+    });
+    const session = createTaskSession();
+    assert.equal(session.failure.value, 'load');
+    assert.equal(session.add({ ...details, done: false }), undefined);
+    assert.equal(sessionStorage.getItem('mortal:mock:tasks'), '{');
+    removal.mock.restore();
+    session.retryLoad();
+    assert.equal(session.failure.value, undefined);
+    assert.ok(session.tasks.value.length);
+    assert.equal(sessionStorage.getItem('mortal:mock:tasks'), null);
+});
+
+test('写入失败时新增、编辑、迁移和删除都保留快照，重试只保存一次', (t) => {
+    const session = taskSession(t);
+    const before = session.tasks.value;
+    const commands = createTaskCommands(session, () => true);
+    const writes = t.mock.method(sessionStorage, 'setItem', () => {
+        throw new DOMException('Storage full', 'QuotaExceededError');
+    });
+    assert.equal(commands.add(details), false);
+    assert.equal(commands.update(22, details, 'todo'), false);
+    assert.equal(commands.move([22, 31], 'done'), false);
+    assert.equal(commands.remove([10]), false);
+    assert.equal(session.failure.value, 'save');
+    assert.equal(session.tasks.value, before);
+    assert.deepEqual(loadTasks(), before);
+    writes.mock.restore();
+    assert.equal(commands.add(details), true);
+    assert.equal(session.failure.value, undefined);
+    const [added, ...remaining] = loadTasks();
+    assert.equal(added.id, 48);
+    assert.equal(added.title, details.title);
+    assert.deepEqual(remaining, before);
+});
 
 test('只有列表读取权限时，单项和批量命令都不能写入会话或缓存', (t) => {
     const session = taskSession(t);

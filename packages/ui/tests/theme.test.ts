@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { accents, resolveTheme } from '../theme';
+import { accents, resolveTheme } from '../src/theme';
 
 test('初次访问或偏好无效时使用系统明暗模式与默认主题色', () => {
     assert.deepEqual(resolveTheme(null, null, true), { mode: 'dark', accent: accents[0] });

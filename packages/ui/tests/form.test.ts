@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createForm } from '../form/core/form';
-import { fieldFor } from '../form/core/types';
-import type { Option } from '../core/types';
+import { createForm } from '../src/form/core/form';
+import { matchFieldPath } from '../src/form/core/path';
+import { fieldFor } from '../src/form/core/types';
+import type { Option } from '../src/core/types';
 
+/** 由用例按需完成或拒绝请求，模拟校验和保存结果乱序返回。 */
 function deferred<T>() {
     let resolve!: (result: T) => void;
     let reject!: (reason?: unknown) => void;
@@ -16,6 +18,18 @@ function deferred<T>() {
 const base = { title: '', done: false, priority: 0 };
 const field = fieldFor<typeof base>();
 const title = field({ path: 'title', label: 'Title', editor: { kind: 'input' }, rules: [{ required: true }] });
+
+test('外部错误匹配已注册的完整嵌套路径，无法识别和有歧义的字段留给摘要', () => {
+    const fields = [{ path: 'email' }, { path: ['rows', 0, 'email'] }] as const;
+    assert.deepEqual(matchFieldPath('Input.Rows[0].Email', fields, ['input']), ['rows', 0, 'email']);
+    assert.equal(matchFieldPath('Changes.EMAIL', fields, ['changes']), 'email');
+    assert.equal(matchFieldPath('Rows[1].Email', fields), undefined);
+    assert.equal(matchFieldPath('UserEmail', fields), undefined);
+    assert.equal(matchFieldPath('Rows[0].Email', [...fields, { path: 'rows.0.email' }]), undefined);
+    const nested = [...fields, { path: ['changes', 'email'] }] as const;
+    assert.deepEqual(matchFieldPath('Changes.Email', nested, ['changes']), ['changes', 'email']);
+    assert.equal(matchFieldPath('$.Changes.Email', nested, ['$.changes', '$']), undefined);
+});
 
 test('注册表区分点号和嵌套字段，拒绝重复、非法路径与循环依赖', () => {
     const f = createForm({ 'a.b': 'literal', a: { b: 'nested' }, rows: [{ n: 1 }] });
@@ -113,6 +127,8 @@ test('依赖选项仅最后一次生效，失败保留值，重试确认无效�
     assert.equal(f.model.city, 2);
     assert.equal((await f.validate()).length, 1);
     const retry = f.retry('city');
+    await f.retry('city');
+    assert.equal(n, 4);
     lookups[3].resolve([]);
     await retry;
     assert.equal(f.model.city, null);
@@ -122,6 +138,7 @@ test('保存防重、规范化回填，失败保留输入，取消后忽略迟�
     const f = createForm({ ...base, title: ' new ' });
     f.register(title);
     let calls = 0;
+    /** 记录实际保存次数，用于区分重复提交和独立提交。 */
     const save = async () => {
         calls++;
         return { ...base, title: 'new' };

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { useI18n, SysUiForm, SysUiButton, SysUiSwitch, fieldFor, type FormHandle, type SubmitAction } from '@prism/ui';
+import { Button as AButton, Switch as ASwitch } from 'ant-design-vue';
+import { useI18n, PrismForm, fieldFor, type FormHandle, type SubmitAction } from '@prism/ui';
 import { mockDelay } from '@prism/mock';
 const { locale } = useI18n();
+/** 按当前语言选择计划表单和校验提示的中文或英文文案。 */
 const label = (zh: string, en: string) => (locale.value === 'en' ? en : zh);
 const initial = { title: '', start: 1, end: 3 };
 type Draft = typeof initial;
@@ -24,6 +26,7 @@ const fields = computed(() => [
             { required: true },
             {
                 trigger: ['change', 'blur'],
+                /** 模拟可取消的异步查重，忽略首尾空白和大小写，将 Prism 视为已有名称。 */
                 async validate(value, _, signal) {
                     await mockDelay(360, signal);
                     return value.trim().toLowerCase() === 'prism' ? label('名称已存在', 'Name already exists') : true;
@@ -51,6 +54,7 @@ const fields = computed(() => [
         ],
     }),
 ]);
+/** 模拟保存计划：优先拒绝保留名称 Demo，再按开关模拟一次网络失败。 */
 const save: SubmitAction<Draft> = async ({ model }, signal) => {
     await mockDelay(500, signal);
     if (model.title.trim().toLowerCase() === 'demo') {
@@ -62,6 +66,7 @@ const save: SubmitAction<Draft> = async ({ model }, signal) => {
     }
     return { ...model, title: model.title.trim() };
 };
+/** 将保留名称错误显示在名称字段下，其他保存错误显示为表单级提示。 */
 function showError(error: unknown) {
     const reserved = error instanceof Error && error.message === 'reserved';
     form.value?.setErrors([
@@ -73,7 +78,7 @@ function showError(error: unknown) {
 </script>
 
 <template>
-    <sys-ui-form
+    <prism-form
         ref="form"
         :fields="fields"
         :initial-values="initial"
@@ -83,12 +88,14 @@ function showError(error: unknown) {
         @success="count++"
     >
         <template #actions="{ submitting, cancel }">
-            <sys-ui-button native-type="submit" variant="primary" :loading="submitting">{{
+            <a-button html-type="submit" type="primary" :loading="submitting">{{
                 label('保存计划', 'Save plan')
-            }}</sys-ui-button>
-            <sys-ui-button @click="cancel()">{{ label('取消', 'Cancel') }}</sys-ui-button>
-            <sys-ui-switch v-model="fail">{{ label('下次保存失败', 'Fail next save') }}</sys-ui-switch>
+            }}</a-button>
+            <a-button @click="cancel()">{{ label('取消', 'Cancel') }}</a-button>
+            <label class="inline-flex items-center gap-2"
+                ><a-switch v-model:checked="fail" />{{ label('下次保存失败', 'Fail next save') }}</label
+            >
             <output>{{ label('保存次数', 'Saves') }} · {{ count }}</output>
         </template>
-    </sys-ui-form>
+    </prism-form>
 </template>

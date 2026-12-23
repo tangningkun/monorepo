@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { SysUiDataGrid, SysUiDataGridColumn, useI18n, type RowKey, type SummarySpec } from '@prism/ui';
+import { PrismDataGrid, PrismDataGridColumn, useI18n, type RowKey, type SummarySpec } from '@prism/ui';
 
 interface Task {
     id: string;
@@ -12,6 +12,7 @@ interface Task {
 }
 
 const { locale } = useI18n();
+/** 按当前语言选择分组任务表的中文或英文文案。 */
 const label = (zh: string, en: string) => (locale.value === 'en' ? en : zh);
 const rows = computed<Task[]>(() => {
     const design = label('设计组', 'Design');
@@ -56,7 +57,7 @@ const summaries: SummarySpec[] = [{ id: 'teamHours', column: 'hours', op: 'sum',
 </script>
 
 <template>
-    <sys-ui-data-grid
+    <prism-data-grid
         v-model:expanded-keys="expandedKeys"
         row-key="id"
         :rows="rows"
@@ -65,9 +66,9 @@ const summaries: SummarySpec[] = [{ id: 'teamHours', column: 'hours', op: 'sum',
         :paging="false"
         groupable
     >
-        <sys-ui-data-grid-column id="team" field="team" :title="label('团队', 'Team')" sortable />
-        <sys-ui-data-grid-column id="task" field="task" :title="label('任务', 'Task')" sortable searchable />
-        <sys-ui-data-grid-column
+        <prism-data-grid-column id="team" field="team" :title="label('团队', 'Team')" sortable />
+        <prism-data-grid-column id="task" field="task" :title="label('任务', 'Task')" sortable searchable />
+        <prism-data-grid-column
             id="owner"
             field="owner"
             :title="label('负责人', 'Owner')"
@@ -75,9 +76,9 @@ const summaries: SummarySpec[] = [{ id: 'teamHours', column: 'hours', op: 'sum',
             searchable
             filterable
         />
-        <sys-ui-data-grid-column id="hours" field="hours" :title="label('预计工时', 'Hours')" align="right" sortable />
+        <prism-data-grid-column id="hours" field="hours" :title="label('预计工时', 'Hours')" align="right" sortable />
         <template #detail="{ row }">
             <strong>{{ row.id }} · {{ label('交付物：', 'Deliverable:') }}</strong> {{ row.deliverable }}
         </template>
-    </sys-ui-data-grid>
+    </prism-data-grid>
 </template>

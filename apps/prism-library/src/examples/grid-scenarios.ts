@@ -19,9 +19,9 @@ export const gridScenarios = [
         file: 'data-grid-edit-demo',
         title: '库存编辑与校验',
         titleEn: 'Inventory editing and validation',
-        description: '批量增删或修改库存，保存后核对下方结果。切换编辑模式会丢弃未保存的更改。',
+        description: '批量增删或修改库存，保存后核对下方结果。切换模式前可继续编辑或确认放弃草稿。',
         descriptionEn:
-            'Add, edit or delete items in a batch. Save to update the inventory below. Switching modes discards unsaved changes.',
+            'Add, edit or delete items in a batch. Save to update the inventory below. Before switching modes, keep editing or confirm discarding the draft.',
     },
     {
         file: 'data-grid-remote-demo',

@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import {
-    SysUiDataGrid,
-    SysUiTag,
-    createQuery,
-    useI18n,
-    type GridColumn,
-    type RowKey,
-    type SummarySpec,
-} from '@prism/ui';
+import { Tag as ATag } from 'ant-design-vue';
+import { PrismDataGrid, createQuery, useI18n, type GridColumn, type RowKey, type SummarySpec } from '@prism/ui';
 
 interface Order {
     id: string;
@@ -18,10 +11,11 @@ interface Order {
     units: number;
     amount: number;
     status: string;
-    tone: 'warning' | 'primary' | 'success';
+    color: 'warning' | 'blue' | 'success';
 }
 
 const { locale } = useI18n();
+/** 按当前语言选择订单表的中文或英文文案。 */
 const label = (zh: string, en: string) => (locale.value === 'en' ? en : zh);
 const rows = computed<Order[]>(() => {
     const customers = [
@@ -38,9 +32,9 @@ const rows = computed<Order[]>(() => {
         { name: label('阅读灯', 'Desk lamp'), price: 198 },
     ];
     const stages = [
-        { status: label('待发货', 'Processing'), tone: 'warning' },
-        { status: label('运输中', 'In transit'), tone: 'primary' },
-        { status: label('已签收', 'Delivered'), tone: 'success' },
+        { status: label('待发货', 'Processing'), color: 'warning' },
+        { status: label('运输中', 'In transit'), color: 'blue' },
+        { status: label('已签收', 'Delivered'), color: 'success' },
     ] as const;
     return Array.from({ length: 25 }, (_, index) => {
         const product = products[index % products.length];
@@ -130,7 +124,7 @@ const summaries: SummarySpec[] = [
 </script>
 
 <template>
-    <sys-ui-data-grid
+    <prism-data-grid
         v-model:query="query"
         v-model:selected-keys="selectedKeys"
         row-key="id"
@@ -145,7 +139,7 @@ const summaries: SummarySpec[] = [
             <output>{{ label('已选订单：', 'Selected orders:') }} {{ selectedKeys.length }}</output>
         </template>
         <template #status="{ row, text }">
-            <sys-ui-tag size="sm" :tone="row.tone">{{ text }}</sys-ui-tag>
+            <a-tag :color="row.color">{{ text }}</a-tag>
         </template>
-    </sys-ui-data-grid>
+    </prism-data-grid>
 </template>

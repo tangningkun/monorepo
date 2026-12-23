@@ -4,13 +4,13 @@
 
 共享 Vite 配置构建完成后，可在仓库根目录执行 `pnpm --filter prism-host run dev` 单独启动宿主。只要目标子应用可访问，就不需要同时启动其他子应用。
 
-- [Host 首页](./src/pages/home.vue)位于 `/`，提供工作空间概览、常用快捷入口、应用与页面目录、最近访问及使用指南，所有入口只展示在线且有权访问的页面。
-- [用户管理](./src/pages/users.vue)是 Host 原生页，`arch` 模式下位于 `/system/users`，支持真实列表、创建、编辑和启停。它与登录页共用宿主会话，通过 `session.run()` 读取和写入，不需要系统管理子应用或 3105 服务。
+- [Host 首页](./src/pages/home/index.vue)位于 `/`，提供工作空间概览、常用快捷入口、应用与页面目录、最近访问及使用指南，所有入口只展示在线且有权访问的页面。
+- [用户管理](./src/pages/users/index.vue)是 Host 原生页，`arch` 模式下位于 `/system/users`，支持真实列表、创建、编辑和启停。它与登录页共用宿主会话，通过 `session.run()` 读取和写入，不需要系统管理子应用或 3105 服务。
 - [来源表](./src/modules/manifest.ts)配置可信入口与导航策略，[运行时发现](./src/modules/discovery.ts)读取各自的 `prism.manifest.json`。[授权目录](./src/modules/access.ts)决定首页目录、菜单、搜索、标签、路由和挂载目标。
 - [宿主会话](./src/session/index.ts) 在首次导航时恢复当前用户。匿名用户进入 `/login`，恢复失败可重试；登录后无权访问的页面不挂载，可返回有权限的首页或退出。切回浏览器标签页时刷新身份和权限。
 - 受保护请求返回 403 时提示无权操作，保留会话。401 过期时保留回跳地址，主动退出则直接回到登录页。过期和退出都会清除本标签页的任务、通知、锁屏、标签和页面缓存，保留主题、语言及时区。
-- [主入口](./src/main.ts) 在挂载前应用主题。登录页和顶部工具栏都能切换明暗与五种主题色，嵌入应用继承当前样式。
-- [Qiankun 集成](./src/utils/qiankun/index.ts)注入通信接口。[宿主布局](./src/app.vue)保留挂载容器，[路由视图](./src/components/micro-container.vue)处理子应用的加载、离线和失败状态。
+- [主入口](./src/main.ts)在挂载前应用主题，并给[通知 Store](./src/stores/notifications.ts)注入读写方法。通知仍是演示数据，不代表已接入远程服务。登录页和顶部工具栏都能切换明暗与五种主题色，嵌入应用继承当前样式。
+- [Qiankun 集成](./src/runtime/qiankun.ts)注入通信接口。[宿主布局](./src/app.vue)保留挂载容器，[路由视图](./src/components/micro-container.vue)处理子应用的加载、离线和失败状态。
 
 增删模块见[接入指南](../docs/development.md)，变更生产入口见[部署说明](../docs/deployment.md)。会话和授权场景的验证结果见[任务 B 验收记录](../docs/parallel-b-request-auth.md#前端验收记录)。
 
@@ -31,7 +31,7 @@
 
 ## 体验登录交互
 
-打开 [登录页](http://localhost:3100/login)，移动指针或点按[插画](./src/components/login-artwork.vue)和角色打招呼。输入用户名时，角色会探身跟读。聚焦密码框或显示密码时，角色会遮眼。系统开启「减少动态效果」时会停用指针跟随和循环动画。
+打开 [登录页](http://localhost:3100/login)，移动指针或点按[插画](./src/pages/login/login-artwork.vue)和角色打招呼。输入用户名时，角色会探身跟读。聚焦密码框或显示密码时，角色会遮眼。系统开启「减少动态效果」时会停用指针跟随和循环动画。
 
 - 点击「一键填入」后可直接按回车登录。提交时会检查空字段并聚焦第一处错误，输入密码时会提示大写锁定状态。
 - 「记住用户名」默认关闭。勾选并成功登录后，浏览器会将用户名保存在 `localStorage` 的 `prism:login-username` 中，退出后仍保留。取消勾选会立即删除该项。应用不会保存输入的密码。

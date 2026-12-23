@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { SysUiButton, SysUiDataGrid, useI18n, type GridColumn, type RowKey } from '@prism/ui';
+import { Button as AButton, Form as AForm, Input as AInput } from 'ant-design-vue';
+import { PrismDataGrid, useI18n, type GridColumn, type RowKey } from '@prism/ui';
 
 interface Device {
     id: number;
@@ -11,6 +12,7 @@ interface Device {
 }
 
 const { locale } = useI18n();
+/** 按当前语言选择设备表和定位工具的中文或英文文案。 */
 const label = (zh: string, en: string) => (locale.value === 'en' ? en : zh);
 const rows: Device[] = Array.from({ length: 50_000 }, (_, index) => ({
     id: index + 1,
@@ -33,49 +35,37 @@ const columns = computed<GridColumn<Device>[]>(() => [
     { id: 'power', field: 'power', title: label('功耗 (W)', 'Power (W)'), sortable: true, align: 'right' },
 ]);
 const gridRef = ref<{ scrollToKey(key: RowKey): Promise<boolean> }>();
-const target = ref(42001);
+const target = ref('42001');
 const selectedKeys = ref<RowKey[]>([]);
 </script>
 
 <template>
-    <sys-ui-data-grid
+    <prism-data-grid
         ref="gridRef"
         v-model:selected-keys="selectedKeys"
         row-key="id"
         :rows="rows"
         :columns="columns"
         :paging="false"
-        :virtual="{ height: 320, rowHeight: 40, overscan: 6 }"
+        :virtual="{ height: 600, rowHeight: 40, overscan: 5 }"
         selection="multiple"
     >
         <template #toolbar>
-            <form @submit.prevent="gridRef?.scrollToKey(target)">
-                <label>
+            <a-form class="flex flex-wrap items-center gap-2" @submit="gridRef?.scrollToKey(Number(target))">
+                <label class="flex items-center gap-1">
                     {{ label('设备 ID', 'Device ID') }}
-                    <input v-model.number="target" type="number" min="1" :max="rows.length" required />
+                    <a-input
+                        v-model:value="target"
+                        class="w-[7em]!"
+                        type="number"
+                        :min="1"
+                        :max="rows.length"
+                        required
+                    />
                 </label>
-                <sys-ui-button size="sm" native-type="submit">{{ label('定位', 'Jump to device') }}</sys-ui-button>
-            </form>
+                <a-button size="small" html-type="submit">{{ label('定位', 'Jump to device') }}</a-button>
+            </a-form>
             <output>{{ label('已选设备：', 'Selected devices:') }} {{ selectedKeys.length }}</output>
         </template>
-    </sys-ui-data-grid>
+    </prism-data-grid>
 </template>
-
-<style scoped lang="scss">
-form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-}
-
-input {
-    width: 7em;
-    margin-inline-start: 4px;
-    padding: 4px 8px;
-    color: var(--m-text);
-    background: var(--m-input);
-    border: 1px solid var(--m-outline);
-    border-radius: var(--m-radius-md);
-}
-</style>

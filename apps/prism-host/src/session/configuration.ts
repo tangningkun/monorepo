@@ -10,6 +10,7 @@ type HttpConfig = Pick<
     | 'VITE_SESSION_SIGN_OUT'
 >;
 
+/** 按模式创建同源 Arch 接口或经地址校验的 HTTP 会话接口，模式不匹配或配置无效时返回 undefined。 */
 export function httpSession(env: HttpConfig, origin: string): SessionApi | undefined {
     if (env.VITE_SESSION_MODE === 'arch') {
         return createArchSessionApi(createClient({ baseURL: origin }));

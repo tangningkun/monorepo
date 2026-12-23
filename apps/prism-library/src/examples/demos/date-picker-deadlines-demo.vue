@@ -1,28 +1,37 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { SysUiDatePicker, useI18n } from '@prism/ui';
+import { DatePicker as ADatePicker } from 'ant-design-vue';
+import { useI18n, useOverlayOpen } from '@prism/ui';
 
 const { locale } = useI18n();
-const selected = ref<string | null>(null);
+
+const open = useOverlayOpen();
+const selected = ref<string>();
 const deadlines = [5, 20];
 </script>
 
 <template>
-    <sys-ui-date-picker
-        v-model="selected"
+    <a-date-picker
+        v-model:value="selected"
+        v-model:open="open"
+        class="w-full"
+        value-format="YYYY-MM-DD"
         :aria-label="locale === 'en' ? 'Expense calendar' : '报销日历'"
         :placeholder="locale === 'en' ? 'Check a date' : '查看日期'"
-        clearable
+        allow-clear
+        @keydown.esc="open && $event.stopPropagation()"
     >
-        <template #day="{ day }">
-            <span :class="{ deadline: deadlines.includes(day) }">{{ day }}</span>
+        <template #dateRender="{ current }">
+            <span class="ant-picker-cell-inner" :class="{ deadline: deadlines.includes(current.date()) }">{{
+                current.date()
+            }}</span>
         </template>
-        <template #footer>
+        <template #renderExtraFooter>
             <small>{{
                 locale === 'en' ? '• Expense deadlines: 5th and 20th' : '• 报销截止日：每月 5 日和 20 日'
             }}</small>
         </template>
-    </sys-ui-date-picker>
+    </a-date-picker>
     <output v-if="selected">
         <template v-if="deadlines.includes(Number(selected.slice(-2)))">{{
             locale === 'en' ? 'Submit expenses today' : '当日截止报销'

@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { SysUiCascader, useI18n, type Option, type OptionKey } from '@prism/ui';
+import { Cascader as ACascader } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
-const REGIONS: Option[] = [
+const { locale } = useI18n();
+
+const REGIONS = [
     {
         value: 'east',
         label: '华东',
@@ -22,11 +25,17 @@ const REGIONS: Option[] = [
         ],
     },
 ];
-const { locale } = useI18n();
-const cityPath = ref<OptionKey[]>([]);
+const cityPath = ref<string[]>([]);
 </script>
 
 <template>
-    <sys-ui-cascader v-model="cityPath" :options="REGIONS" :aria-label="locale === 'en' ? 'City' : '城市'" clearable />
-    <output>{{ locale === 'en' ? 'Path:' : '完整路径：' }} {{ JSON.stringify(cityPath) }}</output>
+    <a-cascader
+        v-model:value="cityPath"
+        class="w-full"
+        :field-names="{ label: locale === 'en' ? 'labelEn' : 'label' }"
+        :options="REGIONS"
+        :aria-label="locale === 'en' ? 'City' : '城市'"
+        allow-clear
+    />
+    <output>{{ locale === 'en' ? 'Path:' : '完整路径：' }} {{ JSON.stringify(cityPath ?? []) }}</output>
 </template>

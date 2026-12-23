@@ -10,6 +10,7 @@ export function createRouteRegistry(
 ) {
     const registered = new Map<string, { module: ShellModule; remove: () => void }>();
 
+    /** 注册模块的公开页或无目录时的通配路由，返回可移除整组路由的函数。 */
     function register(module: ShellModule) {
         const { name, basePath, path, pages } = module;
         const meta = { moduleName: name };
@@ -34,6 +35,7 @@ export function createRouteRegistry(
         });
     }
 
+    /** 按模块引用增删路由，默认在当前地址匹配结果变化时原地重新导航并返回导航 Promise。 */
     function sync(modules: readonly ShellModule[], rematch = true) {
         for (const [name, entry] of registered) {
             if (!modules.includes(entry.module)) {
@@ -58,6 +60,7 @@ export function createRouteRegistry(
         }
     }
 
+    /** 注销本注册表添加的全部路由并清空记录，不触发新的导航。 */
     function dispose() {
         for (const entry of registered.values()) {
             entry.remove();

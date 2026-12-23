@@ -9,8 +9,8 @@ import type {
     GridSave,
     RowIdentity,
     SaveResult,
-} from '../grid/core/types';
-import { useGridEditing } from '../grid/view/editing';
+} from '../src/grid/core/types';
+import { useGridEditing } from '../src/grid/view/editing';
 
 interface Item {
     id: number | string;
@@ -37,6 +37,7 @@ const columns: GridColumn<Item>[] = [
 ];
 const [id, name, count, done, derived] = columns;
 
+/** 从只读行创建指定模式的编辑会话，记录提交、取消与错误回调以验证草稿隔离。 */
 function setup(mode: GridEditing<Item>['mode'], save?: GridSave<Item>, remote = false, key: RowIdentity<Item> = 'id') {
     const scope = effectScope();
     const editing: GridEditing<Item> = { mode, allowAdd: true, allowUpdate: true, allowDelete: true };
@@ -247,6 +248,25 @@ test('远程写入互斥，取消和卸载中止请求并忽略晚到结果；�
     assert.equal(await disposed, false);
     assert.deepEqual(grid.state.saved, [success]);
     assert.deepEqual(grid.state.errors, []);
+});
+
+test('缓存停用中止保存但保留草稿，迟到结果不能清空重新提交的状态', async () => {
+    const requests: { signal: AbortSignal; resolve: (result: SaveResult<Item>) => void }[] = [];
+    const grid = setup('popup', (_, signal) => new Promise((resolve) => requests.push({ signal, resolve })), true);
+    const success = { ok: true, inserted: [], updated: [], removed: [1] } as const;
+    grid.removeRow(1);
+    const stale = grid.saveChanges();
+    grid.suspend();
+    assert.ok(requests[0].signal.aborted);
+    assert.equal(grid.changes.value.length, 1);
+    const retry = grid.saveChanges();
+    requests[0].resolve(success);
+    assert.equal(await stale, false);
+    assert.equal(grid.isSaving.value, true);
+    requests[1].resolve(success);
+    assert.equal(await retry, true);
+    assert.deepEqual(grid.state.saved, [success]);
+    grid.scope.stop();
 });
 
 test('缺少远程写入适配器或写入抛错时保留草稿并报告失败', async () => {

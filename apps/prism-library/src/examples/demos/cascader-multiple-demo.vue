@@ -1,26 +1,31 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { SysUiCascader, useI18n, type Option, type OptionKey } from '@prism/ui';
+import { Cascader as ACascader } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
-const sessions: Option[] = [
+const { locale } = useI18n();
+
+const sessions = [
     { value: 'am', label: '上午', labelEn: 'Morning' },
     { value: 'pm', label: '下午', labelEn: 'Afternoon' },
 ];
-const days: Option[] = [
+const days = [
     { value: 'sat', label: '周六', labelEn: 'Saturday', children: sessions },
     { value: 'sun', label: '周日', labelEn: 'Sunday', children: sessions },
 ];
-const { locale } = useI18n();
-const shifts = ref<OptionKey[][]>([['sat', 'am']]);
+const shifts = ref<string[][]>([['sat', 'am']]);
 </script>
 
 <template>
-    <sys-ui-cascader
-        v-model="shifts"
+    <a-cascader
+        v-model:value="shifts"
+        class="w-full"
+        :field-names="{ label: locale === 'en' ? 'labelEn' : 'label' }"
         :options="days"
         :aria-label="locale === 'en' ? 'Volunteer shifts' : '志愿者班次'"
         multiple
-        clearable
+        :show-checked-strategy="ACascader.SHOW_CHILD"
+        allow-clear
     />
     <output>{{ locale === 'en' ? 'Shifts:' : '已选班次：' }} {{ shifts.length }} · {{ JSON.stringify(shifts) }}</output>
 </template>

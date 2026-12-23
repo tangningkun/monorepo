@@ -1,8 +1,9 @@
+import { ConfigProvider } from 'ant-design-vue';
 import { createApp, h, inject, ref, type App, type Component, type InjectionKey } from 'vue';
 import { qiankunWindow, renderWithQiankun } from 'vite-plugin-qiankun/dist/helper';
 import { freezeSession, installPermissions, taskActions, type PermissionSource } from '@prism/auth';
 import { installStores, type Pinia } from '@prism/stores';
-import { initTheme, installI18n, type AppMessages, type LocaleBridge } from '@prism/ui';
+import { initTheme, installI18n, useAntConfig, type AppMessages, type LocaleBridge } from '@prism/ui';
 
 export interface ModuleInfo {
     name: string;
@@ -50,6 +51,7 @@ export interface MicroContext {
 
 const contextKey: InjectionKey<MicroContext> = Symbol('micro');
 
+/** 获取本次挂载的路由基址和可选宿主桥，缺少 createMicroApp 注入的上下文时抛错。 */
 export function useMicro() {
     const context = inject(contextKey);
     if (!context) {
@@ -69,12 +71,14 @@ type Setup = (app: App, context: MicroContext, pinia: Pinia) => void | (() => vo
 export function createMicroApp(root: Component, setup?: Setup, messages?: AppMessages) {
     let dispose: (() => void) | undefined;
 
+    /** 先清空再调用本次挂载的清理函数，避免重复卸载时再次释放资源。 */
     function unmount() {
         const cleanup = dispose;
         dispose = undefined;
         cleanup?.();
     }
 
+    /** 在指定容器内创建独立应用，绑定本次挂载的主题、权限和状态；启动失败时配对清理。 */
     function mount(container: ParentNode | undefined, context: MicroContext, instanceName?: string) {
         // 嵌入时只允许在 Qiankun 提供的容器内查找，不能回退到主应用的 #app。
         const target = container?.querySelector<HTMLElement>('#app');
@@ -85,7 +89,13 @@ export function createMicroApp(root: Component, setup?: Setup, messages?: AppMes
         // 无内部路由的单页应用仅重建根视图，保留 Qiankun 挂载点及本次插件实例。
         const revision = ref(0);
         const unsubscribe = context.host?.navigation ? undefined : context.host?.onInvalidate?.(() => revision.value++);
-        const app = createApp(unsubscribe ? { render: () => h(root, { key: revision.value }) } : root);
+        const app = createApp({
+            /** 嵌入模式跟随宿主主题，局部刷新只重建带版本键的业务根视图。 */
+            setup() {
+                const config = useAntConfig(!!context.host);
+                return () => h(ConfigProvider, config.value, () => h(root, { key: revision.value }));
+            },
+        });
         const stores = installStores(app);
         // 各 Vue 实例的 useId() 独立计数，嵌入时需隔离同一文档内的表单和 ARIA 关联。
         if (instanceName) {
@@ -162,11 +172,14 @@ export function createMicroApp(root: Component, setup?: Setup, messages?: AppMes
     }
 
     renderWithQiankun({
+        /** Qiankun 引导阶段不创建实例，所有初始化均留到每次挂载时完成。 */
         bootstrap() {},
+        /** 使用 Qiankun 提供的容器和宿主上下文挂载，以实例名隔离 Vue 生成的 ID。 */
         mount({ container, basePath, host, name }) {
             mount(container, { basePath, host }, name);
         },
         unmount,
+        /** 忽略 Qiankun 的属性更新，挂载期间的页面变化由宿主桥通知。 */
         update() {},
     });
 }

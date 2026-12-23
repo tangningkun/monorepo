@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref } from 'vue';
-import { SysUiPagination, useI18n } from '@prism/ui';
+import { onBeforeUnmount, onDeactivated, ref } from 'vue';
+import { Pagination as APagination } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const { locale } = useI18n();
 const loading = ref(false);
 const request = ref('offset=0&limit=5');
 let timer: ReturnType<typeof setTimeout>;
 
-function fetchPage({ page, pageSize }: { page: number; pageSize: number }) {
+/** 将从 1 开始的页码换算为从 0 开始的记录偏移，模拟加载该页。 */
+function fetchPage(page: number, pageSize: number) {
     request.value = `offset=${(page - 1) * pageSize}&limit=${pageSize}`;
     loading.value = true;
     timer = setTimeout(() => {
@@ -15,14 +17,23 @@ function fetchPage({ page, pageSize }: { page: number; pageSize: number }) {
     }, 900);
 }
 
-onBeforeUnmount(() => clearTimeout(timer));
+/** 切页时撤销未完成的分页提示，返回后允许再次翻页。 */
+function stop() {
+    clearTimeout(timer);
+    loading.value = false;
+}
+onBeforeUnmount(stop);
+onDeactivated(stop);
 </script>
 
 <template>
-    <sys-ui-pagination
+    <a-pagination
         :total="58"
         :default-page-size="5"
-        :page-sizes="[5, 10]"
+        responsive
+        show-less-items
+        show-size-changer
+        :page-size-options="['5', '10']"
         :disabled="loading"
         @change="fetchPage"
     />

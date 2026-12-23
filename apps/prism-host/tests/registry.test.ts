@@ -38,6 +38,7 @@ test('子路由匹配使用完整路径段，名称相似的应用不会被同�
         first,
         { ...second, basePath: undefined, defaultPage: undefined },
     ]);
+    /** 返回路径命中的全部模块，用于发现前缀重叠导致的重复激活。 */
     const active = (path: string) => modules.filter((item) => matchesPath(item.basePath, path));
     assert.equal(defaultPath, '/app/demo/home');
     assert.deepEqual(active('/app/demo/hello/detail'), [modules[0]]);

@@ -19,9 +19,9 @@ export const formScenarios = {
             file: 'form-linked-demo',
             title: '交付地点联动',
             titleEn: 'Dependent options',
-            description: '切换区域会重新加载城市。开启失败模拟后切换区域，再点击重试。关闭现场交付可跳过地点。',
+            description: '切换区域时旧城市只供核对。可模拟加载失败并重试，关闭现场交付则跳过地点校验。',
             descriptionEn:
-                'Switch regions to reload cities. Fail the next load and retry, or turn off on-site delivery to skip location.',
+                'Switch regions to reload cities. The prior city is read-only until verified. Simulate a failure and retry, or turn off on-site delivery to skip location validation.',
         },
         {
             file: 'form-validation-demo',
@@ -59,8 +59,9 @@ export const formScenarios = {
             file: 'drawer-guard-demo',
             title: '保护未保存的备注',
             titleEn: 'Protect unsaved notes',
-            description: '输入后尝试点击遮罩、关闭按钮或按 Esc。选择放弃可清空草稿并关闭。',
-            descriptionEn: 'Type a note and try the backdrop, close button or Escape. Discard to clear and close.',
+            description: '输入后尝试点击遮罩、关闭按钮或按 Esc。继续编辑会回到输入框，放弃则清空并关闭。',
+            descriptionEn:
+                'Type a note and try the backdrop, close button or Escape. Keep editing returns to the input; discard clears and closes.',
         },
     ],
     message: [

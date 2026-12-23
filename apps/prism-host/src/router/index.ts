@@ -9,6 +9,7 @@ import { homePage } from './home';
 import { createRouteRegistry } from './registration';
 
 const login = Symbol('login');
+const usersPageKey = 'prism-system:users';
 export const router = createRouter({
     history: createWebHistory(),
     sensitive: true,
@@ -16,9 +17,9 @@ export const router = createRouter({
         {
             path: '/login',
             name: login,
-            components: { login: () => import('@/components/login-page.vue') },
+            components: { login: () => import('@/pages/login/index.vue') },
         },
-        { path: homePage.path, name: homePage.key, component: () => import('@/pages/home.vue') },
+        { path: homePage.path, name: homePage.key, component: () => import('@/pages/home/index.vue') },
         { path: '/:pathMatch(.*)*', component: MicroContainer },
     ],
 });
@@ -45,9 +46,10 @@ router.beforeEach(async (to) => {
     }
 });
 
+/** 订阅授权目录并同步内置和远端页面，返回宿主卸载时的注销函数。 */
 export function registerRoutes() {
     const registry = createRouteRegistry(router, MicroContainer, {
-        'prism-system:users': () => import('@/pages/users.vue'),
+        [usersPageKey]: () => import('@/pages/users/index.vue'),
     });
     const unsubscribe = watch(modules, (visible) => void registry.sync(visible, !!session.snapshot.value), {
         flush: 'sync',

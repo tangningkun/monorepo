@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { SysUiPagination, useI18n } from '@prism/ui';
+import { Pagination as APagination } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const TOTAL_ITEMS = 86;
 const { locale } = useI18n();
@@ -9,11 +10,14 @@ const pageSize = ref(10);
 </script>
 
 <template>
-    <sys-ui-pagination
-        v-model:page="currentPage"
+    <a-pagination
+        v-model:current="currentPage"
         v-model:page-size="pageSize"
         :total="TOTAL_ITEMS"
-        :page-sizes="[10, 20, 50]"
+        responsive
+        show-less-items
+        show-size-changer
+        :page-size-options="['10', '20', '50']"
     />
     <output>
         {{ locale === 'en' ? 'Showing' : '当前显示' }}

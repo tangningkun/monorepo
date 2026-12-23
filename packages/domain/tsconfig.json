@@ -1,0 +1,11 @@
+{
+    "extends": "@setting/tsconfig/base.json",
+    "compilerOptions": {
+        "moduleResolution": "bundler",
+        "isolatedModules": true,
+        "noImplicitAny": true,
+        "strictFunctionTypes": true,
+        "types": ["node"]
+    },
+    "include": ["src/**/*.ts", "tests/**/*.ts"]
+}

@@ -56,6 +56,7 @@ export function matchesPath(basePath: string, pathname: string) {
     return pathname === basePath || pathname.startsWith(`${basePath}/`);
 }
 
+/** 将新旧挂载路径映射到当前模块地址，兼容已迁移的示例页；未匹配时返回 undefined。 */
 export function canonicalModulePath(pathname: string, modules: readonly ModulePaths[]) {
     for (const { basePath, legacyBasePath } of modules) {
         const legacy = legacyBasePath && matchesPath(legacyBasePath, pathname);
@@ -180,6 +181,7 @@ export function resolveSources<T extends ModuleSource>(definitions: readonly T[]
     return sortByOrder(sources);
 }
 
+/** 校验必填标题及可选英文标题和图标，标题空白或字段类型错误时拒绝注册。 */
 function validateDisplay(item: { title: string; titleEn?: string; icon?: string }) {
     if (
         !item ||
@@ -192,6 +194,7 @@ function validateDisplay(item: { title: string; titleEn?: string; icon?: string 
     }
 }
 
+/** 校验页面或分组的展示信息、ID 和排序值，通过后将 ID 写入对应的去重集合。 */
 function validateItem(item: PageGroup, ids: Set<string>) {
     validateDisplay(item);
     if (
@@ -205,6 +208,7 @@ function validateItem(item: PageGroup, ids: Set<string>) {
     ids.add(item.id);
 }
 
+/** 校验模块描述和路由清单，结合宿主指定的入口及路径生成微应用注册记录。 */
 function registerModule(definition: ModuleDefinition & ModulePaths): MicroModule {
     validateDisplay(definition);
     const { name, title, description, descriptionEn, entry, basePath, legacyBasePath, catalog } = definition;
@@ -228,6 +232,9 @@ function registerModule(definition: ModuleDefinition & ModulePaths): MicroModule
     };
 }
 
+/** 区分协议或名称不匹配与已识别协议中的目录错误，诊断不依赖异常文本。 */
+export class RegistrationProtocolError extends Error {}
+
 /** 只提取协议允许的展示字段，远端数据不能改变入口、路径前缀、顺序或标签固定策略。 */
 export function parseRegistration(source: Source, data: unknown) {
     if (
@@ -238,7 +245,7 @@ export function parseRegistration(source: Source, data: unknown) {
         !('name' in data) ||
         data.name !== source.name
     ) {
-        throw new Error(`${source.name} 注册协议或名称不匹配`);
+        throw new RegistrationProtocolError(`${source.name} 注册协议或名称不匹配`);
     }
     const { title, titleEn, description, descriptionEn, icon, catalog } = data as ApplicationRegistration & {
         version: 1;
@@ -246,6 +253,7 @@ export function parseRegistration(source: Source, data: unknown) {
     return registerModule({ ...source, title, titleEn, description, descriptionEn, icon, catalog });
 }
 
+/** 按 order 排序并注册已启用的模块，以首个模块的默认页作为入口，无模块时入口为 undefined。 */
 export function createRegistry(definitions: readonly ModuleDefinition[]) {
     const modules = resolveSources(definitions).map(registerModule);
     return { modules, defaultPath: modules[0]?.path };

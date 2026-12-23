@@ -8,6 +8,7 @@ import {
     favoritePagesKey,
     readFavoritePages,
     readRecentPages,
+    recentPagesKey,
     recordPageVisit,
     saveFavoritePages,
 } from '../src/router/home';
@@ -41,6 +42,7 @@ const { modules } = createRegistry([
     },
 ]);
 
+/** 隔离首页收藏和最近访问缓存，暴露存储接口供写入失败场景替换。 */
 function mockStorage(t: TestContext) {
     const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
     const storage = new Map<string, string>();
@@ -66,6 +68,7 @@ function mockStorage(t: TestContext) {
 
 test('首页和全局搜索共享双语应用、描述、分组、页面和路径的多词匹配', () => {
     const index = modules.flatMap(indexModule);
+    /** 以页面键比较多语言检索结果，避免依赖界面标题。 */
     const find = (query: string) => index.filter(({ text }) => matchesSearch(text, query)).map(({ page }) => page.key);
     for (const query of [
         ' 工作台  Schedule ',
@@ -149,4 +152,37 @@ test('最近访问保留五个唯一页面，清空不影响收藏', (t) => {
     clearRecentPages();
     assert.deepEqual(readRecentPages(), []);
     assert.deepEqual(readFavoritePages(), ['desk:home']);
+});
+
+test('最近访问读取失败或数据损坏时保留原记录，恢复可读后继续追加', (t) => {
+    const { storage, api } = mockStorage(t);
+    t.mock.method(console, 'warn', () => {});
+    for (const invalid of ['{', '{}', '["desk:home", 1]']) {
+        storage.set(recentPagesKey, invalid);
+        assert.deepEqual(readRecentPages(), []);
+        recordPageVisit('tasks:list');
+        assert.equal(storage.get(recentPagesKey), invalid);
+    }
+    storage.set(recentPagesKey, '["desk:home"]');
+    const getItem = api.getItem;
+    api.getItem = () => {
+        throw new Error('Storage unavailable');
+    };
+    recordPageVisit('tasks:list');
+    assert.equal(storage.get(recentPagesKey), '["desk:home"]');
+    api.getItem = getItem;
+    recordPageVisit('tasks:list');
+    assert.deepEqual(readRecentPages(), ['tasks:list', 'desk:home']);
+});
+
+test('最近访问写入失败仅告警，不影响已有记录', (t) => {
+    const { api } = mockStorage(t);
+    const warn = t.mock.method(console, 'warn', () => {});
+    recordPageVisit('desk:home');
+    api.setItem = () => {
+        throw new Error('Quota exceeded');
+    };
+    assert.doesNotThrow(() => recordPageVisit('tasks:list'));
+    assert.equal(warn.mock.callCount(), 1);
+    assert.deepEqual(readRecentPages(), ['desk:home']);
 });

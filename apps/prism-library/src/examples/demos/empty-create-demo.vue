@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { SysUiButton, SysUiEmpty, SysUiIcon, SysUiInput, useI18n } from '@prism/ui';
+import { Button as AButton, Empty as AEmpty, Input as AInput } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const { locale } = useI18n();
 const draft = ref('');
 const listName = ref('');
 
+/** 去除清单名称首尾空白并清空输入框，名称为空时仍显示空状态。 */
 function createList() {
     listName.value = draft.value.trim();
     draft.value = '';
@@ -13,30 +15,26 @@ function createList() {
 </script>
 
 <template>
-    <sys-ui-empty v-if="!listName">
-        <template #image><sys-ui-icon name="tasks" size="xxl" /></template>
-        <strong>{{ locale === 'en' ? 'Create your first list' : '创建第一个清单' }}</strong>
-        <template #actions>
-            <sys-ui-input
-                v-model="draft"
+    <a-empty v-if="!listName">
+        <template #description
+            ><strong>{{ locale === 'en' ? 'Create your first list' : '创建第一个清单' }}</strong></template
+        >
+        <div class="flex flex-wrap items-center justify-center gap-2">
+            <a-input
+                v-model:value="draft"
+                class="max-w-72"
                 :max-length="32"
                 :aria-label="locale === 'en' ? 'List name' : '清单名称'"
                 :placeholder="locale === 'en' ? 'List name' : '清单名称'"
-                @enter.prevent="createList"
+                @press-enter.prevent="createList"
             />
-            <sys-ui-button variant="primary" :disabled="!draft.trim()" @click="createList">
+            <a-button type="primary" :disabled="!draft.trim()" @click="createList">
                 {{ locale === 'en' ? 'Create' : '创建' }}
-            </sys-ui-button>
-        </template>
-    </sys-ui-empty>
+            </a-button>
+        </div>
+    </a-empty>
     <template v-else>
         <output>{{ locale === 'en' ? 'List:' : '清单：' }} {{ listName }}</output>
-        <sys-ui-button @click="listName = ''">{{ locale === 'en' ? 'Remove list' : '移除清单' }}</sys-ui-button>
+        <a-button @click="listName = ''">{{ locale === 'en' ? 'Remove list' : '移除清单' }}</a-button>
     </template>
 </template>
-
-<style scoped lang="scss">
-.sys-ui-field {
-    width: min(100%, 18em);
-}
-</style>

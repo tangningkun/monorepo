@@ -1,8 +1,8 @@
-# SysUiDataGrid 接入指南
+# PrismDataGrid 接入指南
 
 [组件架构](./component-architecture.md) · [表单与编辑器](./forms-and-controls.md) · [开发计划](./development-plan.md)
 
-表格、列组件、`createQuery`、`runGridQuery` 和[公共类型](../../packages/ui/grid/core/types.ts)均从 [@prism/ui](../../packages/ui/index.ts) 导入。工作区应用已通过微应用适配器安装主题和国际化；自行创建 Vue 应用时请先完成[入口初始化](./component-architecture.md#在页面使用控件)。无需启动组件库服务或安装其他表格运行时。
+表格、列组件、`createQuery`、`runGridQuery` 和[公共类型](../../packages/ui/src/grid/core/types.ts)均从 [@prism/ui](../../packages/ui/src/index.ts) 导入。工作区应用已通过微应用适配器安装主题和国际化；自行创建 Vue 应用时请先完成[入口初始化](./component-architecture.md#在页面使用控件)。无需启动组件库服务或安装其他表格运行时。
 
 在[独立组件库](http://localhost:3104/data-grid)或[宿主组件库](http://localhost:3100/library/data-grid)试用以下五个场景，展开或复制完整 Vue 源码：
 
@@ -16,7 +16,7 @@
 
 ## 两个入口，一个列模型
 
-一个表格只选一种列来源：`columns` 数组或默认插槽内的 `<sys-ui-data-grid-column>`。两者均生成同一个只读列描述列表；同时提供时报告配置错误，不做隐式覆盖。列组件只声明元数据，不渲染第二张表。两种用法都支持具名插槽。
+一个表格只选一种列来源：`columns` 数组或默认插槽内的 `<prism-data-grid-column>`。两者均生成同一个只读列描述列表；同时提供时报告配置错误，不做隐式覆盖。列组件只声明元数据，不渲染第二张表。两种用法都支持具名插槽。
 
 - `rowKey` 必填，传稳定字段名或取键函数。键值是字符串或有限数字，`0` 有效，`1` 与 `'1'` 不同。重复或缺失的键会报错。不要用页内下标；选择、展开、草稿和定位都依赖行键。
 - 列必须有非空且唯一的 `id` 和显示用的 `title`。用 `id` 引用排序、筛选、布局和汇总，切换语言只改 `title`。用 `v-if` 移除列时同步移除查询和汇总对它的引用；只想暂时隐藏可改 `visible`。
@@ -30,7 +30,7 @@
 ```vue
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { SysUiDataGrid, createQuery, useI18n, type GridColumn, type RowKey } from '@prism/ui';
+import { PrismDataGrid, createQuery, useI18n, type GridColumn, type RowKey } from '@prism/ui';
 
 type TaskRow = { id: number; title: string; done: boolean };
 const { locale } = useI18n();
@@ -48,7 +48,7 @@ const selectedKeys = ref<RowKey[]>([]);
 </script>
 
 <template>
-    <sys-ui-data-grid
+    <prism-data-grid
         v-model:rows="rows"
         v-model:query="query"
         v-model:selected-keys="selectedKeys"
@@ -59,17 +59,17 @@ const selectedKeys = ref<RowKey[]>([]);
         allow-export
     >
         <template #status="{ value }">{{ value ? label('已完成', 'Done') : label('待处理', 'Open') }}</template>
-    </sys-ui-data-grid>
+    </prism-data-grid>
 </template>
 ```
 
 ### 声明式用法
 
-在上例的 `@prism/ui` 导入中增加 `SysUiDataGridColumn`，移除 `columns`、`computed` 和 `GridColumn`，用以下模板替换配置式模板。列支持 `v-if`、`v-for` 和布尔简写，顺序由声明和列布局决定。
+在上例的 `@prism/ui` 导入中增加 `PrismDataGridColumn`，移除 `columns`、`computed` 和 `GridColumn`，用以下模板替换配置式模板。列支持 `v-if`、`v-for` 和布尔简写，顺序由声明和列布局决定。
 
 ```vue
 <template>
-    <sys-ui-data-grid
+    <prism-data-grid
         v-model:rows="rows"
         v-model:query="query"
         v-model:selected-keys="selectedKeys"
@@ -78,10 +78,10 @@ const selectedKeys = ref<RowKey[]>([]);
         :editing="{ mode: 'row', allowUpdate: true }"
         allow-export
     >
-        <sys-ui-data-grid-column id="title" field="title" :title="label('任务名称', 'Task')" searchable sortable required />
-        <sys-ui-data-grid-column id="status" field="done" :title="label('状态', 'Status')" editor="checkbox" cell-slot="status" :width="120" />
+        <prism-data-grid-column id="title" field="title" :title="label('任务名称', 'Task')" searchable sortable required />
+        <prism-data-grid-column id="status" field="done" :title="label('状态', 'Status')" editor="checkbox" cell-slot="status" :width="120" />
         <template #status="{ value }">{{ value ? label('已完成', 'Done') : label('待处理', 'Open') }}</template>
-    </sys-ui-data-grid>
+    </prism-data-grid>
 </template>
 ```
 
@@ -160,6 +160,14 @@ const summaries: SummarySpec[] = [{ id: 'matched', column: 'title', op: 'count',
 - 加载失败显示重试入口，不等同于空结果。`reload()` 使用当前确认的查询重读，不会重新提交编辑。
 - 总数缩减导致页码越界时，服务端返回空 `rows`、真实 `total` 及所需汇总。表格请求校正到有效尾页，最多补查一次。受控父级需及时接收新页码；拒绝纠正或补查仍越界时显示错误并允许重试。
 
+### 查询表单与未知总数
+
+- [组合示例](../prism-library/src/examples/demos/paged-query-demo.vue)将输入草稿留在 `PrismForm`，翻页和排序只用上次提交的条件。`submit` 用 `applyGridFilters(query, { search, filter })` 替换完整筛选快照，保留 `0`、`false` 等有效条件；`reset` 调用 `applyGridFilters(query)`。该函数只生成查询，从第一页开始并保留页大小、排序和分组。一次更新查询即可触发读取；快照未变不重查，失败可用 `reload()` 重试原页，不要在提交时同时调用它。
+- 只有 `{ items, hasMore }` 时改用 [usePagedQuery](../../packages/ui/src/foundation/paged-query.ts)，不要将当前页长度当作 `total`。调用 `loadPage(1)` 首读，加载器接收 `{ page, pageSize, skip }` 和 `AbortSignal`；页码从 1 开始，`skip` 为零基偏移量。将 `items` 交给 `:rows`、设置 `:paging="false"`，外部上一页调用 `loadPage(page - 1)`，下一页调用 `nextPage()`。不要在这批行上做全目录检索、汇总或导出。
+- 常规翻页在新响应通过校验前保留旧页；`failure.page` 记录失败目标，`retry()` 重读该页。空末页最多往前补查一次，仍越界则报告错误。`cancel()` 中止，`clear()` 还会清空已读数据；更换来源、筛选条件或撤权时先清空。缓存停用时中止并记住未完成的页码，重新激活才恢复读取。`appendBy` 是供选项顺序追加使用的独立模式，不用于表格回退。
+- 参见[用户管理](../prism-host/src/pages/users/index.vue)的 `skip/take` 适配和[可运行分页示例](http://localhost:3104/paged-query)。用户详情仅显示当前行快照。已知总数的 `GridLoad`、跨页勾选和编辑协议不变。
+- [高级查询 F7-02](./frontend-tasks.md#f7-02-高级查询--template-query)沿用已提交快照与草稿分离。[左树右表 F7-03](./frontend-tasks.md#f7-03-左树右表--template-tree-grid)用存储节点的原始完整路径作为业务条件，而不是搜索词、显示名称或叶子键。真正换源时，由页面清理受控选择并回到首页：已知总数时同步更新 `load` 引用或已提交条件（见[跨页示例](../prism-library/src/examples/demos/paged-query-selection-demo.vue)）；未知总数时先 `clear()`，再按新条件 `loadPage(1)`，只显示实际页码及上一页、下一页，不显示总页数或末页跳转。
+
 ## 选择与列布局
 
 - 单选最多一个键。多选表头仅全选本页可选叶子行，部分选中显示半选。`isRowSelectable(row)` 决定能否选择；点击编辑器、操作按钮或展开图标不冒泡选择整行。
@@ -173,7 +181,7 @@ const summaries: SummarySpec[] = [{ id: 'matched', column: 'title', op: 'count',
 `editing` 形如 `{ mode: 'row', allowAdd: true, allowUpdate: true, allowDelete: false }`。各操作默认关闭。`createRow()` 提供新增初值，`addRow(seed)` 传入的同名字段优先。既有行不能变更主键；计算列、操作列及 `editable: false` 的列不可写。
 
 - **本地编辑**：用 `v-model:rows` 接收新数组，不直接修改传入的行。省略 `save` 时由表格合并变更；新增行必须提供唯一键，例如在 `createRow()` 中分配。若需持久化，可传 `save` 并用返回的正式记录回填。
-- **远程编辑**：必须同时提供 `load` 和 `save`。一次提交一个变更集，把 `signal` 传给请求客户端。成功后重新读取当前页；重读失败仅重试读取。服务端负责事务和版本冲突检查，客户端取消等待不代表服务端已回滚。
+- **远程编辑**：必须同时提供 `load` 和 `save`。一次提交一个变更集，把 `signal` 传给请求客户端。成功后重新读取当前页；重读失败仅重试读取。服务端负责事务和版本冲突检查，客户端取消等待不代表服务端已回滚。只模拟等待的本地 `save` 可通过 `localGridSaveResult(changes)` 转换已校验的变更；新增项须已具备完整字段和本地唯一主键，不能用它伪造服务端保存成功。
 - **列校验**：内置编辑器为 `text`（默认）、`number`、`checkbox`。`required` 不把 `0`、`false` 当空值。`validate(value, draft)` 同步返回错误文案或 `undefined`；跨字段校验可读取当前行草稿。使用 `#editor` 替换编辑器时通过 `setValue` 写入。
 
 ```typescript
@@ -189,7 +197,7 @@ type GridSave<T> = (changes: readonly GridChange<T>[], signal: AbortSignal) => P
 
 | 模式 | 编辑范围 | 提交与取消 |
 | --- | --- | --- |
-| `popup` | 在 `SysUiDialog` 中编辑一行 | 保存校验整行；主动关闭或取消丢弃草稿，保存时阻止关闭 |
+| `popup` | 在 Ant `Modal` 中编辑一行，聚焦首个可用输入项 | 保存校验整行，失败定位错误；主动关闭或取消丢弃草稿并回焦触发器，保存时阻止关闭。缓存停用则隐藏弹窗、中止在途保存并保留草稿，恢复时不自动重提 |
 | `row` | 同一行多个编辑器 | 一次保存整行；切换待编辑行前确认是否放弃原草稿 |
 | `cell` | 双击可编辑单元格，或调用 `startEdit(key, columnId)` | 默认编辑器 Enter 保存，Escape 撤销；不依赖失焦或 Tab 自动提交 |
 | `batch` | 多行草稿和删除标记 | 显式保存全部或撤销；提交前校验所有受影响行 |
@@ -204,7 +212,7 @@ type GridSave<T> = (changes: readonly GridChange<T>[], signal: AbortSignal) => P
 | --- | --- |
 | 本地分组 + 分页 | `groupable` 显示单列分组选择器。多级分组用 `query.groupBy`，例如 `[{ column: 'status', direction: 'asc' }]`。按列 ID 和类型化值的完整路径折叠，组头不参与编辑和选择。 |
 | 主从详情 | 提供 `#detail="{ row, key }"` 即显示展开按钮，可用 `v-model:expanded-keys` 控制。详情接口的加载、取消和去重由业务页实现。 |
-| 定高虚拟滚动 | 本地全集示例：`:paging="false" :virtual="{ height: 320, rowHeight: 40, overscan: 6 }"`。高度单位为 px，必须为正数；上下缓冲默认各 4 行。只渲染窗口及缓冲区，不替代远程分页。 |
+| 定高虚拟滚动 | 本地全集示例：`:paging="false" :virtual="{ height: 600, rowHeight: 40, overscan: 5 }"`。`height` 是数据行可视高度，不含吸顶表头、边框和横向滚动条。两项高度均为正数，单位 px；上下缓冲默认各 4 行。示例对齐时可见 15 行，部分滚动时含缓冲最多渲染 26 条数据行（不计表头、占位行），不替代远程分页。 |
 | 虚拟滚动 + 分组、详情或编辑 | 任一组合都会提示并回退为普通分页，即使传入 `:paging="false"`。需要变高内容时直接省略 `virtual`。 |
 
 ## 导出
@@ -234,6 +242,7 @@ type GridSave<T> = (changes: readonly GridChange<T>[], signal: AbortSignal) => P
 | `#loading`、`#empty`、`#error` | 加载和空状态无参数，错误插槽提供 `{ error, retry }` |
 | `reload()`、`clearFilters()`、`clearSelection()`、`resetColumns()` | 重读远程页、清空搜索与过滤、清空选择、恢复列布局 |
 | `startEdit(key, columnId?)`、`addRow(seed?)`、`removeRow(key)`、`saveChanges()`、`cancelChanges()` | 通过组件引用操作草稿；`saveChanges()` 返回 `Promise<boolean>` |
+| `hasDraft`、`isSaving` | 通过组件引用读取草稿和保存状态；外部切换模式前据此保护草稿，确认放弃后调用 `cancelChanges()`。 |
 | `scrollToKey(key)` | 返回 `Promise<boolean>`。本地可自动翻页定位，已有草稿时拒绝跨页；远程只查已加载页 |
 | `exportData(options)` | 同步返回 `boolean`，失败触发 `export-error` |
 

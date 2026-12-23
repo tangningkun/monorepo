@@ -3,6 +3,7 @@ import { getEventListeners } from 'node:events';
 import test from 'node:test';
 import { createClient, isRequestFailure, type RequestFailure } from '../src';
 
+/** 暂存请求及其取消信号，由测试控制完成顺序和超时时间（毫秒）。 */
 function controlled(timeoutMs = 0) {
     const pending: { signal: AbortSignal; finish(response: Response): void }[] = [];
     const client = createClient({
@@ -16,6 +17,7 @@ function controlled(timeoutMs = 0) {
     return { client, pending };
 }
 
+/** 生成拒绝断言，同时核对错误类型和完整公开字段。 */
 function failure(expected: RequestFailure) {
     return (error: unknown) => {
         assert.ok(isRequestFailure(error));
@@ -58,6 +60,7 @@ test('新增用户保留 enabled: false，重复用户名只返回规范化字�
             return Response.json({ ...user, id: 'u1' }, { status: 201 });
         },
     });
+    /** 通过测试传输层提交草稿，验证请求体序列化和响应类型。 */
     const createUser = (body: typeof draft, signal: AbortSignal) =>
         client.request<typeof draft & { id: string }>('users', { method: 'POST', body, signal });
     const { signal } = new AbortController();
@@ -102,6 +105,7 @@ test('区分 JSON null、空响应和异常内容，失败不带原始报文', a
         new Response('internal', { status: 503, statusText: 'internal' }),
     ];
     const client = createClient({ baseURL: '/', transport: async () => responses.shift()! });
+    /** 使用相同请求依次消费不同响应，隔离各类响应正文的解析行为。 */
     const request = () => client.request('data');
     assert.equal(await request(), null);
     assert.equal(await request(), undefined);
@@ -188,4 +192,17 @@ test('超时覆盖无视取消的传输及响应体读取，写入结果未知�
     await assert.rejects(read, failure({ kind: 'timeout' }));
     assert.equal(pending[1].signal.aborted, true);
     await stream.writable.close();
+});
+
+test('写入已收到业务错误状态但正文超时时仍返回 timeout，且不重发', async () => {
+    const { client, pending } = controlled();
+    const stream = new TransformStream<Uint8Array, Uint8Array>();
+    const write = client.request('users', { method: 'PATCH', timeoutMs: 20 });
+    const response = new Response(stream.readable, { status: 422 });
+    pending[0].finish(response);
+    await assert.rejects(write, failure({ kind: 'timeout' }));
+    assert.equal(response.bodyUsed, true);
+    assert.equal(pending[0].signal.aborted, true);
+    await stream.writable.close();
+    assert.equal(pending.length, 1);
 });

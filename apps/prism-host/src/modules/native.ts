@@ -24,6 +24,7 @@ const system: HostModule = {
     ],
 };
 
+/** 仅在 Arch 会话模式下将内置的系统管理模块加入宿主目录。 */
 export function nativeModules(sessionMode: string | undefined): HostModule[] {
     return sessionMode === 'arch' ? [system] : [];
 }

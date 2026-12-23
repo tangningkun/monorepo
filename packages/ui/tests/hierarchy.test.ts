@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { effectScope, shallowReactive } from 'vue';
-import { branches, choosePath, moveBranch, tracePath, treeSelection, visibleTree } from '../core/hierarchy';
-import type { LoadChildren, Option, OptionKey } from '../core/types';
-import { useBranches } from '../foundation/hierarchy';
+import { effectScope, nextTick, shallowReactive } from 'vue';
+import { branches, choosePath, moveBranch, tracePath, treeSelection, visibleTree } from '../src/core/hierarchy';
+import type { LoadChildren, Option, OptionKey } from '../src/core/types';
+import { useBranches, useTreeSearch, useTreeState, type TreeStateOptions } from '../src/foundation/hierarchy';
 
 const tree = branches([
     {
@@ -18,6 +18,35 @@ const tree = branches([
     { value: 'end', label: '末项' },
 ]);
 
+test('树按路径提出受控变更，重复子键不串选，禁用后代和未加载的回填值保持原状', () => {
+    const scope = effectScope();
+    const child = { value: 'child', label: '子项' };
+    const props = shallowReactive<TreeStateOptions>({
+        options: [
+            { value: 0, label: '甲', children: [child, { value: 'other', label: '其他' }] },
+            { value: '0', label: '乙', disabled: true, children: [child] },
+        ],
+        linked: true,
+        checkedPaths: [['unknown', 'child']],
+    });
+    const state = scope.run(() => useTreeState(props))!;
+    const [left, right] = state.treeData.value;
+    const proposal = state.toggle(left.children![0].key);
+    assert.deepEqual(state.checkedKeys.value.checked, []);
+    assert.deepEqual(proposal, [
+        ['unknown', 'child'],
+        [0, 'child'],
+    ]);
+    props.checkedPaths = proposal;
+    assert.deepEqual(state.checkedKeys.value.halfChecked, [left.key]);
+    assert.deepEqual(state.checkedKeys.value.checked, [left.children![0].key]);
+    assert.equal(right.children![0].disabled, true);
+    assert.deepEqual(state.toggle(right.children![0].key), proposal);
+    props.readonly = true;
+    assert.deepEqual(state.toggle(left.key), proposal);
+    scope.stop();
+});
+
 test('树键盘移动只经过可见和可用的节点，折叠后从父项跳至下一分支', () => {
     const [root, end] = tree;
     const [first, disabled, group] = root.children ?? [];
@@ -28,6 +57,48 @@ test('树键盘移动只经过可见和可用的节点，折叠后从父项跳�
     assert.equal(moveBranch(rows, first.id, 'End'), end);
     assert.equal(moveBranch([disabled], undefined, 'Home'), undefined);
     assert.equal(moveBranch(visibleTree(tree, new Set()), root.id, 'ArrowDown'), end);
+});
+
+test('搜索展开完整祖先路径，清空时还原用户展开状态，不修改原选项', async (t) => {
+    const scope = effectScope();
+    t.after(() => scope.stop());
+    const search = scope.run(() => {
+        const { treeData } = useTreeState({
+            options: [
+                {
+                    value: 'east',
+                    label: '东区',
+                    labelEn: 'East',
+                    children: [
+                        {
+                            value: 'storage',
+                            label: '存储区',
+                            labelEn: 'Storage',
+                            children: [
+                                { value: 'cold', label: '冷柜', labelEn: 'Freezer' },
+                                { value: 'shelves', label: '货架', labelEn: 'Shelves' },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        });
+        return useTreeSearch(() => treeData.value);
+    })!;
+    search.expandedKeys.value = [];
+    search.query.value = 'FREEZER';
+    await nextTick();
+    const matching = search.results.value[0].children?.[0].children ?? [];
+    assert.deepEqual(
+        matching.map(({ path }) => path),
+        [['east', 'storage', 'cold']],
+    );
+    assert.deepEqual(search.expandedKeys.value, ['["east"]', '["east","storage"]']);
+    search.query.value = '东区';
+    assert.equal(search.results.value[0].children?.[0].children?.length, 2);
+    search.query.value = '';
+    assert.deepEqual(search.expandedKeys.value, []);
+    assert.equal(search.results.value[0].children?.[0].children?.length, 2);
 });
 
 test('树父子默认独立，联动时半选向上传递，父项只批量切换可用后代', () => {
@@ -97,6 +168,7 @@ test('级联只确认叶子，按完整键路径区分同名项、数字和字�
     ]);
 });
 
+/** 创建可控的懒加载分支并收集错误路径，用例结束时停止返回的作用域。 */
 function lazyTree() {
     const requests: {
         signal: AbortSignal;
@@ -104,6 +176,7 @@ function lazyTree() {
         reject: (error: unknown) => void;
     }[] = [];
     const errors: { error: unknown; path: OptionKey[] }[] = [];
+    /** 保留每次加载的取消信号和完成回调，允许模拟取消后才返回的旧结果。 */
     const loadChildren: LoadChildren = (_, signal) =>
         new Promise((resolve, reject) => {
             requests.push({ signal, resolve, reject });

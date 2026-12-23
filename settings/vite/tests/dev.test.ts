@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+/** 创建不继承外部端口的临时工作区，测试结束后删除该目录。 */
 function workspace(t: TestContext) {
     const cwd = mkdtempSync(join(tmpdir(), 'prism-dev-'));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -15,12 +16,14 @@ function workspace(t: TestContext) {
     delete env.VITE_PORT;
     const entry = fileURLToPath(new URL('../src/dev.ts', import.meta.url));
     return {
+        /** 写入最小应用清单和开发端口，模拟工作区发现。 */
         addApp(name: string, port: number) {
             const root = join(cwd, 'apps', name);
             mkdirSync(root, { recursive: true });
             writeFileSync(join(root, 'package.json'), '{}');
             writeFileSync(join(root, '.env.development'), `VITE_PORT=${port}`);
         },
+        /** 在临时目录执行真实启动检查，返回退出状态和诊断输出。 */
         check() {
             return spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), entry], {
                 cwd,

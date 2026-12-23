@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { loadAppEnv } from './env';
 
+/** 并行启动前检查应用端口是否重复或被占用，探测后立即释放端口。 */
 async function checkDevPorts() {
     const ports = new Map<number, string>();
     for (const app of readdirSync('apps', { withFileTypes: true })) {

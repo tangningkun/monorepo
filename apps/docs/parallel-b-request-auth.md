@@ -4,7 +4,7 @@
 
 **目标**　沿用 `prism-host` 的登录页，跑通登录、刷新恢复、按权限进入任务页面、受限操作、会话过期和退出。先用可替换的模拟接口验收。真实接口接入单独记录进度。
 
-**交付状态：前端实现与模拟验收完成，真实认证后端待联调。** [宿主会话](../prism-host/src/session/index.ts)已替代旧的本地登录标记，复用原有登录控件。[授权目录](../prism-host/src/modules/access.ts)决定能访问哪些页面，[任务命令](../prism-tasks/src/task-commands.ts)在执行时检查操作权限。见[前端验收记录](#前端验收记录)和[待确认协议](#真实接口接入前核对)。
+**交付状态：前端实现与模拟验收完成，真实认证后端待联调。** [宿主会话](../prism-host/src/session/index.ts)已替代旧的本地登录标记，复用原有登录控件。[授权目录](../prism-host/src/modules/access.ts)决定能访问哪些页面，[任务命令](../prism-tasks/src/features/tasks/commands.ts)在执行时检查操作权限。见[前端验收记录](#前端验收记录)和[待确认协议](#真实接口接入前核对)。
 
 ## 修改范围
 
@@ -14,7 +14,7 @@
 | `packages/api` → `@prism/api`（新增） | 登录、读取当前用户、退出等业务调用，集中处理请求和响应字段转换 |
 | `packages/auth` → `@prism/auth`（新增） | 会话状态、授权判断及 Vue 接入。注入会话接口以便独立测试 |
 | [prism-host](../prism-host/)、[微前端桥](../../packages/micro/src/index.ts) | 组装依赖，接入登录、回跳、可访问页面、账户信息和只读权限快照 |
-| [prism-tasks](../prism-tasks/src/)、[prism-workbench](../prism-workbench/src/pages/micro/) | 任务列表和看板作为试点。工作台同步当前用户信息及相关快捷入口的权限 |
+| [prism-tasks](../prism-tasks/src/)、[prism-workbench](../prism-workbench/src/pages/) | 任务列表和看板作为试点。工作台同步当前用户信息及相关快捷入口的权限 |
 | [根脚本](../../package.json)、相关包清单、`pnpm-lock.yaml` | 登记工作区依赖和新包检查命令。根据实现更新架构、路由和部署说明 |
 
 B 统一维护本次依赖变更。在 B 的测试目录或开发适配器中放置角色样本，不改 A 使用的任务模型。保持 `packages/ui`、`apps/prism-library` 及其文档不变。请求层不导入 Vue、路由、UI 或权限包。业务 API 依赖请求层，宿主负责把业务 API 注入会话模块。
@@ -47,10 +47,16 @@ type RequestFailure =
 - [x] 用可控制完成顺序的模拟传输覆盖成功、空响应、异常内容、字段错误、401、403、超时和主动取消。为 `SessionApi` 准备开发和测试实现，隔离现有演示账号。
 - [x] 生产模式显式读取配置，缺少必要配置时显示可诊断的未配置状态，禁止自动切回模拟登录。避免把演示密码、真实凭据或内部密钥写进发布产物和日志。
 
+### 请求与会话的取消责任
+
+- 请求层只在同一个客户端内对 GET、HEAD 的 `latestKey` 生效；不同键独立，写入不替换同键请求也不自动重发。一个截止时间覆盖传输、成功正文和业务错误正文。调用方主动取消返回 `aborted`，到期返回 `timeout`，读取完整的字段错误返回 `validation`。发送后失败或超时不能说明写入未执行，先核对结果再决定是否重新提交。
+- 保护操作通过 `session.run` 获取当前会话信号，并将它与页面信号合并后交给请求层。退出、会话过期或权限快照变化会取消旧作用域；未转发信号的调用不会提前停下，但迟到成功及错误都不能发布，也不能触发新会话的退出或无权提示。操作结果交付之后的异步处理、页面状态和缓存由调用方释放；宿主另按已确认的账号隔离工作区缓存。
+- [串联回归](../../packages/auth/tests/session.test.ts)仅注入会话与传输替身；[超时和错误回归](../../packages/request/tests/request.test.ts)用本地响应流覆盖未完成的正文。不依赖实际服务。
+
 ## B2 · 宿主接管会话生命周期
 
 - [x] 在 [main.ts](../prism-host/src/main.ts) 初始化单一会话实例。首次导航等待恢复完成，多个调用共享一次 `current`。将恢复中、已登录、匿名、恢复失败分开，断网时给出重试入口。路由就绪前只等待会话恢复，避免守卫等待尚未启动的模块发现。
-- [x] 在 [登录页](../prism-host/src/components/login-page.vue) 将模拟延迟和同步判断换成异步调用。保留现有输入校验、忙碌反馈、双语、主题切换动画及取消能力。登录失败留在当前页，重复点击只发一次请求。
+- [x] 在 [登录页](../prism-host/src/pages/login/index.vue) 将模拟延迟和同步判断换成异步调用。保留现有输入校验、忙碌反馈、双语、主题切换动画及取消能力。登录失败留在当前页，重复点击只发一次请求。
 - [x] 沿用 `returnPath` 对已启用来源的判断，保留合法的查询串和锚点。登录后再校验目标权限。用户无权访问时给出明确提示和可访问入口。模块暂时离线时保留深链和重试能力。
 - [x] 受保护接口并发返回 401 时只失效一次、只回到登录页一次。登录接口本身的 401 只报告登录失败。403 保留会话并展示无权操作。刷新协议明确前不预设令牌续期。
 - [x] 退出时停止在途请求，清理账户、权限、页面缓存、标签、模拟任务、通知和锁屏状态，保留语言、时区及主题偏好。上一个账号的迟到响应不能覆盖新账号。头像菜单、锁屏和工作台资料使用同一用户快照。
@@ -60,8 +66,8 @@ type RequestFailure =
 - [x] 提供 [usePermission()、hasPermission(code)、hasRole(role)](../../packages/auth/src/permissions.ts)。在模板中使用响应式判断控制入口，操作处理函数再次判断。未加载权限时不展示受限内容，实际业务接口仍须服务端校验。
 - [x] 保留原始模块发现结果，按 [ShellPage.key](../prism-host/src/modules/registry.ts) 建立权限映射，生成当前用户可访问的页面列表。默认页、侧栏、搜索、快捷入口、标签恢复、路由守卫和子应用挂载都使用同一判断。不能通过隐藏菜单代替拦截直接访问。
 - [x] 没有可访问页面时展示稳定的无权限页并可退出。撤权后关闭失效标签、清除对应缓存，浏览器后退无法重新展示旧内容。通过 `prism-library:demo` 明确授权组件库演示页，保证 A 可用 `admin` 打开组件库。
-- [x] 在 `HostBridge` 增加可选只读快照和订阅接口，由 [createHost](../prism-host/src/utils/qiankun/index.ts) 提供。只传必要资料和权限，不跨应用共享 Vue 实例、可变 store 或令牌。子应用卸载时取消订阅，旧子应用能继续运行。
-- [x] 在 [任务列表](../prism-tasks/src/list.vue)、[看板](../prism-tasks/src/board.vue) 和 [任务编辑入口](../prism-tasks/src/components/task-workspace.vue) 验证权限。检查新增、编辑、删除、勾选、批量完成和拖动等写入口。独立开发使用显式模拟身份，正式环境缺少权限来源时不得默认放行写操作。
+- [x] 在 `HostBridge` 增加可选只读快照和订阅接口，由 [createHost](../prism-host/src/runtime/qiankun.ts) 提供。只传必要资料和权限，不跨应用共享 Vue 实例、可变 store 或令牌。子应用卸载时取消订阅，旧子应用能继续运行。
+- [x] 在 [任务列表](../prism-tasks/src/pages/list/index.vue)、[看板](../prism-tasks/src/pages/board/index.vue) 和 [任务编辑入口](../prism-tasks/src/components/task-workspace.vue) 验证权限。检查新增、编辑、删除、勾选、批量完成和拖动等写入口。独立开发使用显式模拟身份，正式环境缺少权限来源时不得默认放行写操作。
 
 ### 本地验收矩阵
 
@@ -108,7 +114,7 @@ pnpm --filter prism-host --filter prism-tasks --filter prism-workbench -r run bu
 | `pnpm test` | **103/103 通过**，无跳过或取消。包含[请求 8 项](../../packages/request/tests/request.test.ts)、[API 4 项](../../packages/api/tests/session.test.ts)、[认证 7 项](../../packages/auth/tests/session.test.ts)及宿主、任务等回归。 |
 | `pnpm lint` | ESLint、Stylelint、配置和三个新包的类型检查通过，无警告。 |
 | 上述三个应用的生产构建 | 宿主、任务清单、工作台均通过 `vue-tsc --noEmit` 和 Vite 构建。 |
-| `pnpm format:check` | **未通过**。本次检查报告 6 个 B 范围外文件：`apps/prism-host/src/preferences.ts`、`apps/prism-library/package.json`、`apps/prism-workbench/src/main.ts`、`packages/mock/controls.ts`、`packages/ui/foundation/panel.ts` 和 `settings/vite/src/env.ts`。未改写这些文件。 |
+| `pnpm format:check` | **未通过**。当时报告 6 个 B 范围外文件：[宿主偏好](../prism-host/src/stores/preferences.ts)、[组件库配置](../prism-library/package.json)、[工作台入口](../prism-workbench/src/main.ts)、[模拟选项](../../packages/mock/src/controls.ts)、旧共享面板（现已移除）和 [Vite 环境读取](../../settings/vite/src/env.ts)。当时未改写这些文件。 |
 
 **开发环境浏览器验收**
 

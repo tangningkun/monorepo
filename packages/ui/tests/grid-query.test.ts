@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createQuery, runGridQuery, validateGridResult, validateRows } from '../grid/core/query';
-import type { GridColumn, GridQuery, GridRequest } from '../grid/core/types';
+import { applyGridFilters, createQuery, runGridQuery, validateGridResult, validateRows } from '../src/grid/core/query';
+import { computed, effectScope, nextTick, shallowRef } from 'vue';
+import type { GridColumn, GridFilter, GridLoad, GridQuery, GridRequest, GridResult } from '../src/grid/core/types';
+import { useGridData } from '../src/grid/view/data';
 
 interface Item {
     id: number | string;
@@ -21,6 +23,8 @@ const columns: GridColumn<Item>[] = [
     { id: 'qty', field: 'qty', title: 'Count', format: () => 'text' },
     { id: 'active', field: 'active', title: 'Enabled' },
 ];
+
+/** 补齐默认查询、搜索列及汇总配置，使不同筛选条件可直接比较。 */
 function request(query: Partial<GridQuery>): GridRequest {
     return {
         query: createQuery(query),
@@ -31,6 +35,22 @@ function request(query: Partial<GridQuery>): GridRequest {
         ],
     };
 }
+
+test('提交和重置筛选只替换检索条件并回首页，不修改原查询或排序分组', () => {
+    const original = createQuery({
+        page: 3,
+        pageSize: 5,
+        search: 'old',
+        sort: [{ column: 'name', direction: 'asc' }],
+        groupBy: [{ column: 'active', direction: 'desc' }],
+    });
+    const filtered = applyGridFilters(original, { search: ' A ', filter: { column: 'qty', op: 'eq', value: 0 } });
+    assert.equal(original.page, 3);
+    assert.equal(filtered.page, 1);
+    assert.equal(filtered.search, 'A');
+    assert.deepEqual(filtered.filter, { column: 'qty', op: 'eq', value: 0 });
+    assert.deepEqual(applyGridFilters(filtered), { ...original, page: 1, search: '' });
+});
 
 test('按原值稳定排序、空值置后，分页和全集分别汇总，不修改输入', () => {
     const data = runGridQuery(
@@ -80,6 +100,39 @@ test('搜索与嵌套条件相交，保留零值、布尔和键类型', () => {
     assert.equal(runGridQuery(rows, columns, request({ search: '1' })).total, 0);
 });
 
+test('提交列筛选时区分 false、零、空串与空值', () => {
+    const samples = [
+        { id: 'off', value: false },
+        { id: 'zero', value: 0 },
+        { id: 'blank', value: '' },
+        { id: 'null', value: null },
+        { id: 'missing' },
+    ];
+    const fields: GridColumn<(typeof samples)[number]>[] = [{ id: 'value', field: 'value', title: 'Value' }];
+    const initial = createQuery();
+    for (const [filter, keys] of [
+        [{ column: 'value', op: 'eq', value: false }, ['off']],
+        [{ column: 'value', op: 'eq', value: 0 }, ['zero']],
+        [{ column: 'value', op: 'eq', value: '' }, ['blank']],
+        [{ column: 'value', op: 'isNull' }, ['null', 'missing']],
+    ] satisfies [GridFilter, string[]][]) {
+        const query = applyGridFilters(initial, { filter });
+        const result = runGridQuery(samples, fields, { query, searchColumns: [], summaries: [] });
+        assert.deepEqual(
+            result.rows.map(({ id }) => id),
+            keys,
+        );
+    }
+});
+
+test('无搜索列时只放行空搜索，指定数值列时按原始零值搜索', () => {
+    const empty = { ...request({ search: '  ' }), searchColumns: [] };
+    assert.equal(runGridQuery(rows, columns, empty).total, rows.length);
+    const zero = { ...request({ search: ' 0 ' }), searchColumns: [] };
+    assert.equal(runGridQuery(rows, columns, zero).total, 0);
+    assert.deepEqual(runGridQuery(rows, columns, { ...zero, searchColumns: ['qty'] }).rows, [rows[0]]);
+});
+
 test('跨页组头附完整组统计及类型化路径，子组不占分页名额', () => {
     const req = request({
         pageSize: 2,
@@ -121,3 +174,66 @@ test('远程只计算页汇总，校验页长、主键、全集汇总和越界�
     }
     assert.equal(validateGridResult({ ...result, rows: [] }, request({ page: 3, pageSize: 2 }), 'id', columns).page, 0);
 });
+
+for (const mode of ['支持中止', '迟到成功', '迟到失败']) {
+    test(`远程网格${mode}时仅发布新查询的数据、汇总和状态，销毁后不再回写`, async (t) => {
+        const scope = effectScope();
+        t.after(() => scope.stop());
+        const pending: {
+            signal: AbortSignal;
+            resolve: (value: GridResult<Item>) => void;
+            reject: (error: Error) => void;
+        }[] = [];
+        /** 模拟主动取消的传输，或保留旧请求直到新查询完成后才交付。 */
+        const load: GridLoad<Item> = (_, signal) =>
+            new Promise((resolve, reject) => {
+                pending.push({ signal, resolve, reject });
+                if (mode === '支持中止') {
+                    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+                }
+            });
+        const query = shallowRef(createQuery({ search: 'A', page: 2, pageSize: 2 }));
+        const events: unknown[] = [];
+        const grid = scope.run(() =>
+            useGridData<Item>({
+                columns: () => columns,
+                rows: () => undefined,
+                rowKey: () => 'id',
+                load: () => load,
+                summaries: () => request({}).summaries,
+                query: computed(() => query.value),
+                paging: computed(() => true),
+                correctPage: (page) => events.push(page),
+                onStart: (value) => events.push(value.query.search),
+                onLoaded: (value) => events.push(value),
+                onError: (error) => events.push(error),
+            }),
+        )!;
+        query.value = createQuery({ search: 'B', pageSize: 2 });
+        await nextTick();
+        assert.ok(pending[0].signal.aborted);
+        assert.equal(grid.isLoading.value, true);
+        const latest = { rows: [rows[2]], total: 1, summaries: { avg: null } };
+        pending[1].resolve(latest);
+        await nextTick();
+        assert.equal(grid.isLoading.value, false);
+        if (mode === '迟到失败') {
+            pending[0].reject(new Error('旧请求失败'));
+        } else {
+            pending[0].resolve({ rows: [], total: 1, summaries: { avg: 5 } });
+        }
+        await nextTick();
+        assert.deepEqual(grid.data.value.rows, latest.rows);
+        assert.deepEqual(grid.data.value.summaries, { avg: null, page: 0 });
+        assert.equal(grid.data.value.total, 1);
+        assert.equal(grid.loadFailure.value, undefined);
+        assert.equal(grid.isLoading.value, false);
+        assert.deepEqual(events, ['A', 'B', latest]);
+        const reloading = grid.reload();
+        scope.stop();
+        assert.ok(pending[2].signal.aborted);
+        pending[2].resolve(latest);
+        await reloading;
+        assert.deepEqual(events, ['A', 'B', latest, 'B']);
+    });
+}

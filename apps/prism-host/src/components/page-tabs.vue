@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { Button as AButton } from 'ant-design-vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { storeToRefs } from '@prism/stores';
-import { useI18n, useLocalizedTitle, SysUiIcon, SysUiModuleIcon } from '@prism/ui';
-import { isDiscovered, pages } from '@/modules';
+import { useI18n, useLocalizedTitle, PrismIcon, PrismModuleIcon } from '@prism/ui';
+import { currentTarget, isDiscovered, pages } from '@/modules';
 import type { ShellPage } from '@/modules/registry';
 import { homePage } from '@/router/home';
 import { closingTabs, nextTab, type CloseScope, type Tab } from '@/router/tabs';
@@ -11,7 +12,7 @@ import { session } from '@/session';
 import { useAppStore } from '@/stores/app';
 import { useMicroAppStore } from '@/stores/micro-app';
 import { useTabsStore } from '@/stores/tabs';
-import { invalidatePage } from '@/utils/qiankun';
+import { invalidatePage } from '@/runtime/qiankun';
 
 const TAB_MENU_MARGIN_PX = 8;
 const TAB_MENU_GAP_PX = 5;
@@ -28,7 +29,7 @@ const { tabs } = storeToRefs(tabsStore);
 const activeTab = computed(() => tabs.value.find((tab) => tab.key === props.page?.key));
 const tabStripRef = ref<HTMLElement>();
 const tabMenuRef = ref<HTMLElement>();
-const menuTriggerRef = ref<HTMLButtonElement>();
+const menuTriggerRef = ref<InstanceType<typeof AButton>>();
 const menuTargetTab = ref<Tab>();
 const maximizeLabel = computed(() => (isWorkspaceMaximized.value ? t('tabs.restore') : t('tabs.maximize')));
 const reloadLabel = computed(() => t('tabs.reload'));
@@ -76,19 +77,27 @@ async function closeTabs(tab: Tab, scope: CloseScope = 'current') {
     tabsStore.removeTabs(tabsToClose).forEach((item) => invalidatePage(item.path, microApps));
 }
 
+/** 收起操作菜单，按页面键切换目标标签的固定状态。 */
 function toggleTabPin(tab: Tab) {
     menuTargetTab.value = undefined;
     tabsStore.togglePin(tab.key);
 }
 
+/** 当前微应用加载失败时没有缓存可刷新，需重新加载原深链。其他标签仍只清理目标页缓存。 */
 function reloadTab(tab: Tab) {
     menuTargetTab.value = undefined;
+    const current = currentTarget(route);
+    if (tab === activeTab.value && current?.kind === 'micro' && microApps.status.get(current.name) === 'error') {
+        window.location.reload();
+        return;
+    }
     invalidatePage(tab.path, microApps);
     if (tab !== activeTab.value) {
         void router.push(tab.fullPath);
     }
 }
 
+/** 切换工作区最大化状态；指定非当前标签时同时发起导航，不等待跳转完成。 */
 function toggleMaximize(tab?: Tab) {
     menuTargetTab.value = undefined;
     if (tab && tab !== activeTab.value) {
@@ -106,7 +115,7 @@ async function toggleTabMenu(tab: Tab, event?: MouseEvent) {
     menuTargetTab.value = tab;
     await nextTick();
     const panel = tabMenuRef.value;
-    const triggerRect = menuTriggerRef.value?.getBoundingClientRect();
+    const triggerRect = menuTriggerRef.value?.$el.getBoundingClientRect();
     if (!panel || !triggerRect) {
         return;
     }
@@ -119,11 +128,13 @@ async function toggleTabMenu(tab: Tab, event?: MouseEvent) {
     panel.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
 }
 
+/** 通过键盘或窗口尺寸变化关闭标签菜单时恢复触发按钮焦点。 */
 function dismissTabMenu() {
     menuTargetTab.value = undefined;
-    menuTriggerRef.value?.focus();
+    menuTriggerRef.value?.$el.focus();
 }
 
+/** Escape 优先关闭标签菜单，菜单未打开时才退出工作区最大化。 */
 function handleTabEscape() {
     if (menuTargetTab.value) {
         dismissTabMenu();
@@ -136,9 +147,10 @@ watch(menuTargetTab, (tab, _, onCleanup) => {
     if (!tab) {
         return;
     }
+    /** 点击或焦点移至菜单和触发器之外时收起菜单，不打断新目标的交互。 */
     function handleOutsideInteraction(event: Event) {
         const node = event.target as Node;
-        if (!tabMenuRef.value?.contains(node) && !menuTriggerRef.value?.contains(node)) {
+        if (!tabMenuRef.value?.contains(node) && !menuTriggerRef.value?.$el.contains(node)) {
             menuTargetTab.value = undefined;
         }
     }
@@ -154,11 +166,11 @@ watch(menuTargetTab, (tab, _, onCleanup) => {
 </script>
 
 <template>
-    <nav class="tabbar" :aria-label="t('tabs.label')" @keydown.esc.stop="handleTabEscape">
-        <div ref="tabStripRef" class="tab-strip">
+    <nav class="tabbar flex items-center" :aria-label="t('tabs.label')" @keydown.esc.stop="handleTabEscape">
+        <div ref="tabStripRef" class="tab-strip flex h-full flex-1 items-center overflow-x-auto">
             <div class="page-tab" :class="{ active: route.name === homePage.key }">
                 <router-link :to="homePage.path" :title="getLocalizedTitle(homePage)">
-                    <sys-ui-module-icon :icon="homePage.icon" />{{ getLocalizedTitle(homePage) }}
+                    <prism-module-icon :icon="homePage.icon" />{{ getLocalizedTitle(homePage) }}
                 </router-link>
             </div>
             <div
@@ -175,23 +187,23 @@ watch(menuTargetTab, (tab, _, onCleanup) => {
                     :aria-current="tab === activeTab ? 'page' : undefined"
                     :title="getLocalizedTitle(tab)"
                 >
-                    <sys-ui-module-icon :icon="tab.icon" />{{ getLocalizedTitle(tab) }}
-                    <sys-ui-icon v-if="tab.pinned" name="pin" size="xxs" />
+                    <prism-module-icon :icon="tab.icon" />{{ getLocalizedTitle(tab) }}
+                    <prism-icon v-if="tab.pinned" name="pin" size="xxs" />
                 </router-link>
-                <button
+                <a-button
                     v-if="!tab.pinned"
-                    type="button"
+                    type="text"
                     class="tab-close"
                     :aria-label="t('tabs.closeTab', { title: getLocalizedTitle(tab) })"
                     @click="closeTabs(tab)"
                 >
-                    <sys-ui-icon name="close" size="xs" />
-                </button>
+                    <prism-icon name="close" size="xs" />
+                </a-button>
             </div>
         </div>
-        <button
+        <a-button
             ref="menuTriggerRef"
-            type="button"
+            type="text"
             class="m-icon-button"
             :disabled="!activeTab"
             :title="t('tabs.actions')"
@@ -199,66 +211,64 @@ watch(menuTargetTab, (tab, _, onCleanup) => {
             :aria-expanded="!!menuTargetTab"
             @click="activeTab && toggleTabMenu(activeTab)"
         >
-            <sys-ui-icon name="grid" />
-        </button>
-        <button
-            type="button"
+            <prism-icon name="grid" />
+        </a-button>
+        <a-button
+            type="text"
             class="m-icon-button"
             :disabled="!activeTab"
             :title="reloadLabel"
             :aria-label="reloadLabel"
             @click="activeTab && reloadTab(activeTab)"
         >
-            <sys-ui-icon name="refresh" size="sm" />
-        </button>
-        <button
-            type="button"
+            <prism-icon name="refresh" size="sm" />
+        </a-button>
+        <a-button
+            type="text"
             class="m-icon-button"
             :title="maximizeLabel"
             :aria-label="maximizeLabel"
             @click="toggleMaximize()"
         >
-            <sys-ui-icon :name="isWorkspaceMaximized ? 'minimize' : 'maximize'" />
-        </button>
+            <prism-icon :name="isWorkspaceMaximized ? 'minimize' : 'maximize'" />
+        </a-button>
         <div v-if="menuTargetTab" ref="tabMenuRef" class="tab-menu m-popover-panel">
-            <button type="button" :disabled="menuTargetTab.pinned" @click="closeTabs(menuTargetTab)">
-                <sys-ui-icon name="close" />{{ t('common.close') }}
-            </button>
-            <button type="button" @click="toggleTabPin(menuTargetTab)">
-                <sys-ui-icon :name="menuTargetTab.pinned ? 'unpin' : 'pin'" />{{
+            <a-button type="text" :disabled="menuTargetTab.pinned" @click="closeTabs(menuTargetTab)">
+                <prism-icon name="close" />{{ t('common.close') }}
+            </a-button>
+            <a-button type="text" @click="toggleTabPin(menuTargetTab)">
+                <prism-icon :name="menuTargetTab.pinned ? 'unpin' : 'pin'" />{{
                     menuTargetTab.pinned ? t('tabs.unpin') : t('tabs.pin')
                 }}
-            </button>
-            <button type="button" @click="toggleMaximize(menuTargetTab)">
-                <sys-ui-icon :name="isWorkspaceMaximized ? 'minimize' : 'maximize'" />{{ maximizeLabel }}
-            </button>
-            <button type="button" @click="reloadTab(menuTargetTab)">
-                <sys-ui-icon name="refresh" />{{ reloadLabel }}
-            </button>
+            </a-button>
+            <a-button type="text" @click="toggleMaximize(menuTargetTab)">
+                <prism-icon :name="isWorkspaceMaximized ? 'minimize' : 'maximize'" />{{ maximizeLabel }}
+            </a-button>
+            <a-button type="text" @click="reloadTab(menuTargetTab)">
+                <prism-icon name="refresh" />{{ reloadLabel }}
+            </a-button>
             <a
                 :href="menuTargetTab.fullPath"
                 target="_blank"
                 rel="noopener noreferrer"
                 @click="menuTargetTab = undefined"
-                ><sys-ui-icon name="external" />{{ t('tabs.newWindow') }}</a
+                ><prism-icon name="external" />{{ t('tabs.newWindow') }}</a
             >
             <hr />
-            <button
+            <a-button
                 v-for="[scope, label] in closeScopes"
                 :key="scope"
-                type="button"
+                type="text"
                 :disabled="!closingTabs(tabs, menuTargetTab, scope).length"
                 @click="closeTabs(menuTargetTab, scope)"
             >
                 {{ label }}
-            </button>
+            </a-button>
         </div>
     </nav>
 </template>
 
 <style scoped lang="scss">
-.tabbar,
-.tab-strip,
 .page-tab,
 .page-tab a,
 .tab-close,
@@ -268,24 +278,21 @@ watch(menuTargetTab, (tab, _, onCleanup) => {
 }
 
 .tabbar {
-    height: 40px;
+    height: var(--tabbar-height);
     background: var(--m-surface);
     border-bottom: 1px solid var(--m-line);
     padding-right: 4px;
     font-size: var(--m-font-sm);
 
-    > button {
+    > .ant-btn {
         border-left: 1px solid var(--m-line);
         border-radius: 0;
     }
 }
 
 .tab-strip {
-    overflow-x: auto;
     overscroll-behavior-inline: contain;
     scrollbar-width: thin;
-    flex: 1;
-    height: 100%;
 }
 
 .page-tab {
@@ -319,6 +326,8 @@ watch(menuTargetTab, (tab, _, onCleanup) => {
 }
 
 .tab-close {
+    padding: 0;
+    color: inherit;
     justify-content: center;
     width: 19px;
     height: 19px;
@@ -339,7 +348,8 @@ watch(menuTargetTab, (tab, _, onCleanup) => {
     overflow: auto;
     padding: 6px;
 
-    :is(button, a) {
+    :is(.ant-btn, a) {
+        height: auto;
         gap: 10px;
         width: 100%;
         color: var(--m-secondary);

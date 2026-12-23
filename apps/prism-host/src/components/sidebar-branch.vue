@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { Button as AButton } from 'ant-design-vue';
 import { computed, ref, useId, watch } from 'vue';
-import { SysUiIcon, SysUiModuleIcon, useLocalizedTitle } from '@prism/ui';
+import { PrismIcon, PrismModuleIcon, useLocalizedTitle } from '@prism/ui';
 
 const props = defineProps<{
     item?: { title: string; titleEn?: string; icon?: string };
@@ -24,6 +25,7 @@ watch(
     { immediate: true },
 );
 
+/** 切换分支展开状态；侧栏收起时同时请求展开侧栏并打开该分支。 */
 function toggleBranch() {
     if (props.compact) {
         emit('expand');
@@ -31,6 +33,7 @@ function toggleBranch() {
     isOpen.value = !isExpanded.value;
 }
 
+/** 仅在包含当前页的分支完成行高展开过渡后通知父菜单。 */
 function handleTransitionEnd(event: TransitionEvent) {
     if (event.propertyName === 'grid-template-rows' && isExpanded.value && props.activeKey) {
         emit('opened');
@@ -40,8 +43,8 @@ function handleTransitionEnd(event: TransitionEvent) {
 
 <template>
     <template v-if="item">
-        <button
-            type="button"
+        <a-button
+            type="text"
             class="menu-row"
             :class="{ 'active-branch': activeKey }"
             :aria-label="getLocalizedTitle(item)"
@@ -50,19 +53,19 @@ function handleTransitionEnd(event: TransitionEvent) {
             :aria-controls="panelId"
             @click="toggleBranch"
         >
-            <sys-ui-module-icon :icon="item.icon ?? 'grid'" />
+            <prism-module-icon :icon="item.icon ?? 'grid'" />
             <span>{{ getLocalizedTitle(item) }}</span>
-            <sys-ui-icon class="menu-arrow" name="right" size="xs" />
-        </button>
+            <prism-icon class="menu-arrow" name="right" size="xs" />
+        </a-button>
         <div
             :id="panelId"
-            class="branch-panel"
+            class="branch-panel grid"
             :class="{ expanded: isExpanded }"
             :inert="!isExpanded"
             :aria-hidden="!isExpanded"
             @transitionend.self="handleTransitionEnd"
         >
-            <div class="branch-content"><slot /></div>
+            <div class="branch-content min-h-0 overflow-hidden"><slot /></div>
         </div>
     </template>
     <slot v-else />
@@ -79,7 +82,6 @@ function handleTransitionEnd(event: TransitionEvent) {
 }
 
 .branch-panel {
-    display: grid;
     grid-template-rows: 0fr;
     opacity: 0;
     transform: translateY(-4px);
@@ -96,8 +98,6 @@ function handleTransitionEnd(event: TransitionEvent) {
 }
 
 .branch-content {
-    min-height: 0;
-    overflow: hidden;
     border-left: 1px solid var(--m-line);
     margin-left: 19px;
     padding-left: 6px;

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createClient, isRequestFailure } from '../../request/src';
+import { createClient, isRequestFailure } from '@prism/request';
 import { createSessionApi, type SessionView } from '../src';
 
 const paths = { signIn: '/start', current: '/me', signOut: '/end' };
 const credentials = { username: 'tester', password: ' test input ' };
 const view: SessionView = { user: { id: 'u1', displayName: '测试' }, roles: ['reader'], permissions: ['list'] };
 
+/** 按调用顺序返回响应，保留请求记录供会话契约断言。 */
 function setup(...responses: Response[]) {
     const calls: { url: string; init: RequestInit }[] = [];
     const client = createClient({
@@ -55,6 +56,7 @@ test('仅当前会话允许匿名或无内容；登录缺少会话、角色或�
     );
     assert.equal(await api.current(signal), null);
     assert.equal(await api.current(signal), null);
+    /** 校验无效会话数据转换为通用服务错误，不向调用方暴露内部信息。 */
     const malformed = (error: unknown) =>
         isRequestFailure(error) && error.kind === 'server' && !error.message.includes('内部');
     for (let i = 0; i < 4; i++) {
@@ -64,9 +66,12 @@ test('仅当前会话允许匿名或无内容；登录缺少会话、角色或�
 });
 
 test('登录、恢复和退出不吞掉 401 或 403，也不透传响应里的敏感字段', async () => {
+    /** 每次提供一份带测试输入的 401 响应，验证客户端丢弃响应正文。 */
     const unauthorized = () => Response.json({ message: credentials.password, fields: [] }, { status: 401 });
+    /** 用非 JSON 响应验证拒绝访问仍按状态码分类。 */
     const forbidden = () => new Response('internal', { status: 403 });
     const { api, signal, calls } = setup(unauthorized(), unauthorized(), forbidden(), forbidden());
+    /** 为各会话操作生成只接受指定错误类型和公开字段的断言。 */
     const check = (kind: 'unauthorized' | 'forbidden', status: number) => (error: unknown) => {
         assert.deepEqual(error, { kind, status, message: `HTTP ${status}` });
         return true;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { SysUiCheckbox, SysUiLoading, SysUiSwitch, useI18n } from '@prism/ui';
+import { Checkbox as ACheckbox, Spin as ASpin, Switch as ASwitch } from 'ant-design-vue';
+import { useI18n } from '@prism/ui';
 
 const INDICATOR_DELAY_MS = 200;
 const { locale } = useI18n();
@@ -10,11 +11,16 @@ const isReviewed = ref(false);
 </script>
 
 <template>
-    <sys-ui-switch v-model="isLoading">{{ locale === 'en' ? 'Loading' : '加载中' }}</sys-ui-switch>
-    <sys-ui-switch v-model="isBlocking">{{ locale === 'en' ? 'Block interaction' : '阻止交互' }}</sys-ui-switch>
-    <sys-ui-loading :active="isLoading" :delay="INDICATOR_DELAY_MS" :blocking="isBlocking">
-        <div class="m-card">
-            <sys-ui-checkbox v-model="isReviewed">{{ locale === 'en' ? 'Reviewed' : '已审核' }}</sys-ui-checkbox>
-        </div>
-    </sys-ui-loading>
+    <label class="inline-flex items-center gap-2"
+        ><a-switch v-model:checked="isLoading" />{{ locale === 'en' ? 'Loading' : '加载中' }}</label
+    >
+    <label class="inline-flex items-center gap-2"
+        ><a-switch v-model:checked="isBlocking" />{{ locale === 'en' ? 'Block interaction' : '阻止交互' }}</label
+    >
+    <div class="flex items-center gap-3 rounded-lg border border-(--m-line) p-4">
+        <a-spin :spinning="isLoading" :delay="INDICATOR_DELAY_MS" />
+        <a-checkbox v-model:checked="isReviewed" :disabled="isLoading && isBlocking">{{
+            locale === 'en' ? 'Reviewed' : '已审核'
+        }}</a-checkbox>
+    </div>
 </template>

@@ -42,6 +42,7 @@ export function isDenied(path: string, online: readonly ShellModule[], visible: 
     return !allowed || (!!page && !allowed.pages.some((item) => item.key === page.key));
 }
 
+/** 从可见模块中定位路由所属模块；有目录时还须同时匹配页面键和路径，否则按挂载前缀匹配。 */
 export function resolveTarget(
     route: Pick<RouteLocationNormalized, 'path' | 'name' | 'meta'>,
     visible: readonly ShellModule[],

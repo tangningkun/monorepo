@@ -22,6 +22,7 @@ export function freezeSession({ user, roles, permissions }: SessionView): Sessio
     });
 }
 
+/** 基于最新快照按编码精确匹配权限和角色，无会话时两种检查均返回 false。 */
 export function createPermissions(snapshot: Readonly<Ref<SessionView | null>>) {
     return {
         snapshot,
@@ -33,10 +34,12 @@ export function createPermissions(snapshot: Readonly<Ref<SessionView | null>>) {
 const key: InjectionKey<ReturnType<typeof createPermissions>> = Symbol('permissions');
 const anonymous = createPermissions(computed(() => null));
 
+/** 读取当前应用注入的权限查询接口，未安装时按匿名用户处理。 */
 export function usePermission() {
     return inject(key, anonymous);
 }
 
+/** 有会话源时注入权限并同步快照，返回取消订阅函数；应用卸载时也会自动退订。 */
 export function installPermissions(app: App, source?: PermissionSource) {
     if (!source) {
         return;
